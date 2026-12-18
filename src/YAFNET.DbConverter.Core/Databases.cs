@@ -1,0 +1,65 @@
+// Copyright (c) 2026 Ingo Herbote - https://www.yetanotherforum.net/
+// Licensed under the Apache License, Version 2.0. See LICENSE.md in the project root.
+
+namespace YAF.DbConverter;
+
+using YAF.DbConverter.Schema;
+
+/// <summary>
+/// A database whose content can be read.
+/// </summary>
+public interface ISourceDatabase : IDisposable
+{
+    DatabaseDefinition ReadDefinition(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads all rows of a table. The values have the .NET types described at <see cref="ColumnType"/>, or are null.
+    /// The returned array is reused for the next row.
+    /// </summary>
+    IEnumerable<object?[]> ReadRows(
+        TableDefinition table,
+        IReadOnlyList<ColumnDefinition> columns,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// A column of the source, and the column of the destination that gets its values.
+/// </summary>
+public sealed record ColumnPair(ColumnDefinition Source, ColumnDefinition Destination);
+
+/// <summary>
+/// A database that can be written. Nothing is changed before <see cref="Commit"/> is called.
+/// </summary>
+public interface IDestinationDatabase : ISourceDatabase
+{
+    /// <summary>
+    /// Starts writing.
+    /// </summary>
+    /// <param name="datesAreUtc">Whether the dates without a time zone are UTC.</param>
+    /// <param name="warnings">The list for everything that can't be converted exactly.</param>
+    void Begin(bool datesAreUtc, ICollection<string> warnings);
+
+    /// <summary>
+    /// Creates the tables, and returns them as they are named in this database, in the same order.
+    /// </summary>
+    IReadOnlyList<TableDefinition> CreateTables(IReadOnlyList<TableDefinition> tables);
+
+    /// <summary>
+    /// Deletes all rows of the tables.
+    /// </summary>
+    void ClearTables(IReadOnlyList<TableDefinition> tables);
+
+    /// <summary>
+    /// Writes the rows and returns their number.
+    /// </summary>
+    long WriteRows(
+        TableDefinition table,
+        IReadOnlyList<ColumnPair> columns,
+        IEnumerable<object?[]> rows,
+        long? lastIdentity);
+
+    /// <summary>
+    /// Checks the foreign keys and makes all changes permanent.
+    /// </summary>
+    void Commit();
+}

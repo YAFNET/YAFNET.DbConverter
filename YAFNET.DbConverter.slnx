@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/YAFNET.DbConverter/YAFNET.DbConverter.csproj" />
+  <Project Path="src/YAFNET.DbConverter.Core/YAFNET.DbConverter.Core.csproj" />
+  <Project Path="tests/YAFNET.DbConverter.Tests/YAFNET.DbConverter.Tests.csproj" />
+</Solution>

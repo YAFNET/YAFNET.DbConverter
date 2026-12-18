@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="YAF.DbConverter.UI.MessageDialog"
+        Width="560" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="20" Spacing="20">
+    <ScrollViewer MaxHeight="400">
+      <SelectableTextBlock x:Name="lblText" TextWrapping="Wrap" />
+    </ScrollViewer>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+      <Button x:Name="btnCancel" Content="Cancel" IsCancel="True" IsVisible="False" Click="Cancel_Click" />
+      <Button x:Name="btnOk" Content="OK" IsDefault="True" Click="Ok_Click" />
+    </StackPanel>
+  </StackPanel>
+</Window>

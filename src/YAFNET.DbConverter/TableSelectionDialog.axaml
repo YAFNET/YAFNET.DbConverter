@@ -1,0 +1,16 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="YAF.DbConverter.UI.TableSelectionDialog"
+        Title="Select tables" Width="460" Height="560" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <Grid Margin="20" RowDefinitions="Auto,*,Auto" RowSpacing="14">
+    <CheckBox x:Name="cbxAll" Content="All tables" IsChecked="True" Click="All_Click" />
+    <ScrollViewer Grid.Row="1">
+      <StackPanel x:Name="pnlTables" />
+    </ScrollViewer>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+      <Button Content="Cancel" IsCancel="True" Click="Cancel_Click" />
+      <Button x:Name="btnOk" Content="Convert" Classes="accent" IsDefault="True" Click="Ok_Click" />
+    </StackPanel>
+  </Grid>
+</Window>
