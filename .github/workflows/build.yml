@@ -114,4 +114,7 @@ jobs:
           merge-multiple: true
           path: files
       - name: Create release
-        run: gh release create "$GITHUB_REF_NAME" files/* --title "YAFNET.DbConverter $GITHUB_REF_NAME" --generate-notes
+        run: |
+          # Versions before 1.0 are pre-releases.
+          case "$GITHUB_REF_NAME" in v0.*) options=--prerelease ;; *) options= ;; esac
+          gh release create "$GITHUB_REF_NAME" files/* --title "YAFNET.DbConverter $GITHUB_REF_NAME" --generate-notes $options
