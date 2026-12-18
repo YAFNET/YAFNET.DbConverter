@@ -101,6 +101,8 @@ Tests are skipped if the environment variables they need are missing. On these s
 
 `ForumTests` converts a forum in all directions, also with scripts, and compares every value. `YAF_TEST_SOURCE` is a forum on SQL Server, which is only read. `YAF_TEST_SQLSERVER`, `YAF_TEST_POSTGRESQL`, `YAF_TEST_MYSQL`, `YAF_TEST_MARIADB` and `YAF_TEST_SQLITE` (a file) are newly installed forums of the same version. **Their data is replaced.** `YAF_TEST_BACKUPS` is a folder with backups of the first one, named `postgresql*`, `mysql*`, `mariadb*` and `*.bak`. The last ones are read from the default backup folder of the server, the files here are only used for their names.
 
+GitHub builds and tests every change. To publish a release, set the `<Version>` in `Directory.Build.props`, and push a tag with the same version, such as `v1.0.0`.
+
 ## License
 
 [Apache License 2.0](LICENSE.md)

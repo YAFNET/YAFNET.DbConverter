@@ -1,0 +1,117 @@
+name: build
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - 'v*'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            runtime: win-x64
+          - os: ubuntu-latest
+            runtime: linux-x64
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+      - name: Build
+        run: dotnet build
+      - name: Publish
+        run: dotnet publish src/YAFNET.DbConverter/YAFNET.DbConverter.csproj -c Release -r ${{ matrix.runtime }} --self-contained true -o publish
+      # The archive of Linux keeps the permission to run the program.
+      - name: Create archive
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            (cd publish && 7z a -bso0 ../YAFNET.DbConverter-win-x64.zip .)
+          else
+            tar -czf YAFNET.DbConverter-linux-x64.tar.gz -C publish .
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.runtime }}
+          path: YAFNET.DbConverter-*
+          if-no-files-found: error
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      # The passwords are only used for the temporary servers of this job.
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2025-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: Test-only-Passw0rd
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -U sa -P Test-only-Passw0rd -Q 'SELECT 1'"
+          --health-interval 5s --health-retries 30
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: Test-only-Passw0rd
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 5s --health-retries 30
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: Test-only-Passw0rd
+        ports:
+          - 3307:3306
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-retries 30
+      mariadb:
+        image: mariadb:12.2
+        env:
+          MARIADB_ROOT_PASSWORD: Test-only-Passw0rd
+        ports:
+          - 3306:3306
+        options: --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-retries 30
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+      - name: Test
+        env:
+          MSSQL_TEST_CONNECTION: Data Source=localhost;User ID=sa;Password=Test-only-Passw0rd;TrustServerCertificate=True
+          POSTGRESQL_TEST_CONNECTION: Server=localhost;User Id=postgres;Password=Test-only-Passw0rd
+          MYSQL_TEST_CONNECTION: Server=127.0.0.1;Port=3307;User Id=root;Password=Test-only-Passw0rd
+          MARIADB_TEST_CONNECTION: Server=127.0.0.1;Port=3306;User Id=root;Password=Test-only-Passw0rd
+        run: dotnet test --project tests/YAFNET.DbConverter.Tests/YAFNET.DbConverter.Tests.csproj
+
+  # Only runs for tags, such as v1.0.0.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the tag with the version
+        run: grep -F "<Version>${GITHUB_REF_NAME#v}</Version>" Directory.Build.props
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+          path: files
+      - name: Create release
+        run: gh release create "$GITHUB_REF_NAME" files/* --title "YAFNET.DbConverter $GITHUB_REF_NAME" --generate-notes
