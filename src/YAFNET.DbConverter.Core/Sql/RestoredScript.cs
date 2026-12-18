@@ -19,7 +19,7 @@ internal abstract partial class RestoredScript(string path, bool isMySql, IColle
 
     private readonly List<string> skippedObjects = [];
 
-    private readonly HashSet<string> databases = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> databases = [with(StringComparer.OrdinalIgnoreCase)];
 
     private bool isCreated;
 
@@ -48,7 +48,7 @@ internal abstract partial class RestoredScript(string path, bool isMySql, IColle
         var definition = base.ReadDefinition(cancellationToken);
         return definition with
         {
-            OtherObjects = definition.OtherObjects.Union(this.skippedObjects, StringComparer.OrdinalIgnoreCase).ToList()
+            OtherObjects = [.. definition.OtherObjects.Union(this.skippedObjects, StringComparer.OrdinalIgnoreCase)]
         };
     }
 

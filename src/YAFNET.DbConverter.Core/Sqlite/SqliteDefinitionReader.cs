@@ -45,8 +45,11 @@ internal sealed partial class SqliteDefinitionReader(SqliteDatabase database, Ca
 
         return new DatabaseDefinition(tables)
         {
-            OtherObjects = objects.Where(item => item.Type is "view" or "trigger")
-                .Select(item => $"{(item.Type == "view" ? "View" : "Trigger")} {item.Name}").ToList()
+            OtherObjects =
+            [
+                .. objects.Where(item => item.Type is "view" or "trigger")
+                    .Select(item => $"{(item.Type == "view" ? "View" : "Trigger")} {item.Name}")
+            ]
         };
     }
 
@@ -57,7 +60,7 @@ internal sealed partial class SqliteDefinitionReader(SqliteDatabase database, Ca
     /// </summary>
     private static TableDefinition SetForumTypes(TableDefinition table, bool isNumbered)
     {
-        return table with { Columns = table.Columns.Select(SetType).ToList() };
+        return table with { Columns = [.. table.Columns.Select(SetType)] };
 
         ColumnDefinition SetType(ColumnDefinition column) =>
             column switch
@@ -89,12 +92,13 @@ internal sealed partial class SqliteDefinitionReader(SqliteDatabase database, Ca
         return new TableDefinition(
             string.Empty,
             name,
-            columns.Select(
-                column => column.Definition == rowId
-                              ? rowId with { IsIdentity = true, IsNullable = false }
-                              : this.FindGuid(name, column.Definition)).ToList())
+            [
+                .. columns.Select(column => column.Definition == rowId
+                    ? rowId with { IsIdentity = true, IsNullable = false }
+                    : this.FindGuid(name, column.Definition))
+            ])
         {
-            PrimaryKey = key.Select(column => column.Name).ToList(),
+            PrimaryKey = [.. key.Select(column => column.Name)],
             Indexes = this.ReadIndexes(name),
             RowCount = database.QueryValue<long>($"SELECT count(*) FROM \"{name.Replace("\"", "\"\"")}\""),
             LastIdentity = sequences.TryGetValue(name, out var last) ? last : null
@@ -121,7 +125,7 @@ internal sealed partial class SqliteDefinitionReader(SqliteDatabase database, Ca
             IgnoresCase = type == ColumnType.String && Regex.IsMatch(
                               sql,
                               $"""["\[`]?{Regex.Escape(row.GetString(0))}["\]`]?\s+\w[^,]*COLLATE\s+["\[`]?NOCASE""",
-                              RegexOptions.IgnoreCase),
+                              RegexOptions.IgnoreCase | RegexOptions.NonBacktracking),
             Default = row.IsDBNull(3) ? null : ParseDefault(row.GetString(3), type)
         };
     }
@@ -152,11 +156,11 @@ internal sealed partial class SqliteDefinitionReader(SqliteDatabase database, Ca
         }
 
         var name = $"\"{column.Name.Replace("\"", "\"\"")}\"";
-        var counts = database.Query(
+        var (All, Guids) = database.Query(
             $"SELECT count(*), count(CASE WHEN typeof({name}) = 'blob' AND length({name}) = 16 THEN 1 END) FROM \"{table.Replace("\"", "\"\"")}\" WHERE {name} IS NOT NULL",
             row => (All: row.GetInt64(0), Guids: row.GetInt64(1))).Single();
 
-        return counts.All > 0 && counts.All == counts.Guids ? column with { Type = ColumnType.Guid } : column;
+        return All > 0 && All == Guids ? column with { Type = ColumnType.Guid } : column;
     }
 
     private List<IndexDefinition> ReadIndexes(string table)
@@ -202,24 +206,26 @@ internal sealed partial class SqliteDefinitionReader(SqliteDatabase database, Ca
                 OnUpdate = row.GetString(5)
             }).ToList();
 
-        return rows.GroupBy(row => row.Id).Select(
-            group =>
+        return
+        [
+            .. rows.GroupBy(row => row.Id).Select(group =>
             {
                 var first = group.First();
                 var parent = tables.Find(other => other.Name.Equals(first.Parent, StringComparison.OrdinalIgnoreCase));
                 return new ForeignKeyDefinition(
                     $"FK_{table.Name}_{first.Parent}_{first.Column}",
-                    group.Select(row => row.Column).ToList(),
+                    [.. group.Select(row => row.Column)],
                     string.Empty,
                     parent?.Name ?? first.Parent,
                     first.ForeignColumn == null && parent != null
                         ? parent.PrimaryKey
-                        : group.Select(row => row.ForeignColumn!).ToList())
+                        : [.. group.Select(row => row.ForeignColumn!)])
                 {
                     OnDelete = ExpressionParser.ParseAction(first.OnDelete),
                     OnUpdate = ExpressionParser.ParseAction(first.OnUpdate)
                 };
-            }).ToList();
+            })
+        ];
     }
 
     [GeneratedRegex(@"\(\s*(\d+)\s*(?:,\s*(\d+)\s*)?\)")]

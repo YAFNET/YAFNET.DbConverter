@@ -17,7 +17,7 @@ internal sealed record OptionalStatement(string Sql, string Description);
 /// </summary>
 internal sealed partial class TableBuilder
 {
-    private readonly static string[] DefaultSchemas = ["dbo", "public", string.Empty];
+    private static readonly string[] DefaultSchemas = ["dbo", "public", string.Empty];
 
     private readonly SqlDialect dialect;
 
@@ -25,7 +25,7 @@ internal sealed partial class TableBuilder
 
     private readonly Dictionary<(string Schema, string Name), TableDefinition> sources;
 
-    private readonly Dictionary<TableDefinition, TableDefinition> targets = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<TableDefinition, TableDefinition> targets = [with(ReferenceEqualityComparer.Instance)];
 
     private readonly HashSet<(string Schema, string Table, string Column)> keyColumns;
 
@@ -43,18 +43,18 @@ internal sealed partial class TableBuilder
         this.names = new UniqueNames(dialect);
         this.warnings = warnings;
         this.sources = tables.ToDictionary(table => (table.Schema, table.Name));
-        this.keyColumns = tables.SelectMany(GetKeyColumns).ToHashSet();
+        this.keyColumns = [.. tables.SelectMany(GetKeyColumns)];
         this.duplicateIndexes = tables.SelectMany(table => table.Indexes)
             .CountBy(index => index.Name, StringComparer.OrdinalIgnoreCase).Where(count => count.Value > 1)
             .Select(count => count.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         this.ConvertTables(tables);
 
-        this.Tables = tables.Select(table => this.targets[table]).ToList();
-        this.CreateStatements = tables.Select(this.CreateTable).ToList();
-        this.IndexStatements = tables.SelectMany(this.CreateIndexes).ToList();
+        this.Tables = [.. tables.Select(table => this.targets[table])];
+        this.CreateStatements = [.. tables.Select(this.CreateTable)];
+        this.IndexStatements = [.. tables.SelectMany(this.CreateIndexes)];
         this.ForeignKeyStatements = dialect.HasInlineForeignKeys ? [] : tables.SelectMany(this.AddForeignKeys).ToList();
-        this.ViewStatements = views.Select(this.CreateView).ToList();
+        this.ViewStatements = [.. views.Select(this.CreateView)];
     }
 
     /// <summary>
@@ -114,7 +114,7 @@ internal sealed partial class TableBuilder
             {
                 Schema = string.Empty,
                 Name = this.names.Create(this.dialect.GetTableName(name)),
-                Columns = table.Columns.Select(column => this.ConvertColumn(table, column)).ToList()
+                Columns = [.. table.Columns.Select(column => this.ConvertColumn(table, column))]
             };
         }
 

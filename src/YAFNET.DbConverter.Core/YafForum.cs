@@ -12,14 +12,14 @@ public sealed class YafForum
 {
     private const string RegistryName = "Registry";
 
-    private readonly static string[] KnownTables = ["Board", "Forum", "Topic", "Message", "AccessMask"];
+    private static readonly string[] KnownTables = ["Board", "Forum", "Topic", "Message", "AccessMask"];
 
-    private readonly static string[] ViewTables = ["User", "Group", "UserGroup", "UserForum", "ForumAccess", "AccessMask"];
+    private static readonly string[] ViewTables = ["User", "Group", "UserGroup", "UserForum", "ForumAccess", "AccessMask"];
 
     /// <summary>
     /// The rights of an access mask, the first one is the lowest bit.
     /// </summary>
-    private readonly static string[] Rights =
+    private static readonly string[] Rights =
     [
         "ReadAccess", "PostAccess", "ReplyAccess", "PriorityAccess", "PollAccess", "VoteAccess", "ModeratorAccess",
         "EditAccess", "DeleteAccess"
@@ -28,20 +28,21 @@ public sealed class YafForum
     /// <summary>
     /// The columns with the type bool, which SQLite stores as numbers.
     /// </summary>
-    private readonly static HashSet<string> BooleanColumns = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> BooleanColumns =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "Accepted", "Activity", "AllDay", "Approved", "AutoWatchTopics", "DailyDigest", "DeleteAccess", "EditAccess",
         "EmailConfirmed", "Featured", "Hide", "IsActive", "IsAdmin", "IsAnonymous", "IsApproved", "IsBoard",
         "IsForumModerator", "IsGuestX", "IsLockedOut", "IsModeratedNewTopicOnly", "IsModerator", "IsModeratorChanged",
         "LockoutEnabled", "ModeratorAccess", "Notification", "Persistent", "PhoneNumberConfirmed", "PollAccess",
         "PostAccess", "PriorityAccess", "ReadAccess", "ReplyAccess", "Required", "Resolved", "Seen", "ShowInUserInfo",
         "ShowOnRegisterPage", "TwoFactorEnabled", "UseModule", "UseToolbar", "VoteAccess", "Watch"
-    };
+    ];
 
     /// <summary>
     /// The views with the rights of the users. The names of the tables start with a dot here.
     /// </summary>
-    private readonly static (string Name, string Sql)[] Views =
+    private static readonly (string Name, string Sql)[] Views =
     [
         ("vaccess_group",
          $"""
@@ -153,14 +154,16 @@ public sealed class YafForum
             return [];
         }
 
-        return Views.Select(
-            view =>
+        return
+        [
+            .. Views.Select(view =>
             {
                 var sql = ViewTables.Zip(names).Aggregate(
                     view.Sql.ReplaceLineEndings("\n"),
                     (text, table) => text.Replace($"[.{table.First}]", $"[{table.Second}]"));
                 return new ViewDefinition(schema, this.prefix + view.Name, sql.Replace("[.", $"[{this.prefix}"));
-            }).ToList();
+            })
+        ];
     }
 
     /// <summary>

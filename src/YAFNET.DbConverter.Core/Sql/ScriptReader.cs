@@ -23,7 +23,7 @@ internal sealed class ScriptReader : IDisposable
 
     private readonly MemoryStream text = new();
 
-    private byte[] delimiter = ";"u8.ToArray();
+    private byte[] delimiter = [.. ";"u8];
 
     private int position;
 
@@ -224,12 +224,13 @@ internal sealed class ScriptReader : IDisposable
 
         var content = quoted[1..^1];
         var bytes = new List<byte>(content.Length);
-        for (var i = 0; i < content.Length; i++)
+        var i = 0;
+        while (i < content.Length)
         {
-            var c = content[i];
+            var c = content[i++];
             if (c == '\\')
             {
-                c = content[++i] switch
+                c = content[i++] switch
                 {
                     (byte)'0' => 0,
                     (byte)'b' => (byte)'\b',
@@ -313,8 +314,16 @@ internal sealed class ScriptReader : IDisposable
             }
 
             // Only PostgreSQL allows comments in comments.
-            var change = this.Continues("*/"u8) ? -1
-                         : this.Continues("/*"u8) && (depth == 0 || !this.isMySql) ? 1 : 0;
+            var change = 0;
+            if (this.Continues("*/"u8))
+            {
+                change = -1;
+            }
+            else if (this.Continues("/*"u8) && (depth == 0 || !this.isMySql))
+            {
+                change = 1;
+            }
+
             depth += change;
             this.Skip(change == 0 ? 1 : 2);
         }

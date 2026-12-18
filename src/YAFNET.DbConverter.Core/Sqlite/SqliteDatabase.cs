@@ -125,11 +125,11 @@ public sealed class SqliteDatabase : SqlDatabase
         File.Move(this.temporaryPath, this.path, true);
     }
 
-    public override void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        base.Dispose();
+        base.Dispose(disposing);
 
-        if (this.temporaryPath != null)
+        if (disposing && this.temporaryPath != null)
         {
             File.Delete(this.temporaryPath);
             File.Delete($"{this.temporaryPath}-journal");
@@ -164,10 +164,8 @@ public sealed class SqliteDatabase : SqlDatabase
         IEnumerable<object?[]> rows)
     {
         var parameters = Enumerable.Range(0, columns.Count).Select(i => $"$p{i}").ToList();
-        using var command = ((SqliteConnection)this.Connection).CreateCommand();
-        command.Transaction = (SqliteTransaction?)this.Transaction;
-        command.CommandText =
-            $"INSERT INTO {this.QuoteTable(table)} ({this.Dialect.QuoteList(columns.Select(column => column.Name))}) VALUES ({string.Join(", ", parameters)})";
+        using var command = this.CreateCommand(
+            $"INSERT INTO {this.QuoteTable(table)} ({this.Dialect.QuoteList(columns.Select(column => column.Name))}) VALUES ({string.Join(", ", parameters)})");
         foreach (var parameter in parameters)
         {
             command.Parameters.Add(new SqliteParameter { ParameterName = parameter });
@@ -212,6 +210,7 @@ public sealed class SqliteDatabase : SqlDatabase
     /// </summary>
     private protected override void CheckNewTables(IReadOnlyList<TableDefinition> tables)
     {
+        // There are no tables that could already exist.
     }
 
     private void CheckForeignKeys()

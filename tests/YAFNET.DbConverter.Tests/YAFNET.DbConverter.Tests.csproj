@@ -8,6 +8,10 @@
     <ProjectReference Include="..\..\src\YAFNET.DbConverter.Core\YAFNET.DbConverter.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <PackageReference Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>

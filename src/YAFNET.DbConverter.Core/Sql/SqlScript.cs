@@ -46,7 +46,7 @@ internal sealed class SqlScript : SqlWriter
 
     public override void Commit()
     {
-        foreach (var statement in this.FinalStatements)
+        foreach (var statement in this.GetFinalStatements())
         {
             this.WriteText(this.dialect.GetOptional(statement));
         }
@@ -62,13 +62,15 @@ internal sealed class SqlScript : SqlWriter
         }
     }
 
-    public override void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        if (this.writer != null)
+        if (disposing && this.writer != null)
         {
             this.writer.Dispose();
             File.Delete(this.temporaryPath);
         }
+
+        base.Dispose(disposing);
     }
 
     private protected override void Execute(string sql)

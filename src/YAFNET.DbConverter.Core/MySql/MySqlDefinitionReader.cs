@@ -102,43 +102,47 @@ internal sealed partial class MySqlDefinitionReader(MySqlDatabase database, Canc
             table => new TableDefinition(
                 string.Empty,
                 table.Name,
-                columns[table.Name].Select(column => this.FindGuid(table.Name, column)).ToList())
+                [.. columns[table.Name].Select(column => this.FindGuid(table.Name, column))])
             {
                 RowCount = database.Query(
                     $"SELECT count(*) FROM {Quote(table.Name)}",
                     row => row.GetInt64(0),
                     cancellationToken).Single(),
                 LastIdentity = table.Next - 1,
-                PrimaryKey = indexes[table.Name].Where(index => index.Name == "PRIMARY").Select(index => index.Column!)
-                    .ToList(),
-                Indexes = indexes[table.Name].Where(index => index.Name != "PRIMARY").GroupBy(index => index.Name)
-                    // MySQL creates these itself for a foreign key.
-                    .Where(group => foreignKeys[table.Name].All(key => key.Name != group.Key))
-                    .Where(group => group.All(index => index.Column != null)).Select(
-                        group => new IndexDefinition(
+                PrimaryKey =
+                    [.. indexes[table.Name].Where(index => index.Name == "PRIMARY").Select(index => index.Column!)],
+                Indexes =
+                [
+                    .. indexes[table.Name].Where(index => index.Name != "PRIMARY").GroupBy(index => index.Name)
+                        // MySQL creates these itself for a foreign key.
+                        .Where(group => foreignKeys[table.Name].All(key => key.Name != group.Key))
+                        .Where(group => group.All(index => index.Column != null)).Select(group => new IndexDefinition(
                             group.Key,
-                            group.Select(index => new IndexColumn(index.Column!, index.IsDescending)).ToList(),
+                            [.. group.Select(index => new IndexColumn(index.Column!, index.IsDescending))],
                             group.First().IsUnique)
                         {
                             UnsupportedFilter = group.First().IsUnique && group.Any(index => index.IsPrefix)
-                                                    ? "for the start of the text"
-                                                    : null
-                        }).ToList(),
-                ForeignKeys = foreignKeys[table.Name].GroupBy(key => key.Name).Select(
-                    group => new ForeignKeyDefinition(
+                                ? "for the start of the text"
+                                : null
+                        })
+                ],
+                ForeignKeys =
+                [
+                    .. foreignKeys[table.Name].GroupBy(key => key.Name).Select(group => new ForeignKeyDefinition(
                         group.Key,
-                        group.Select(key => key.Column).ToList(),
+                        [.. group.Select(key => key.Column)],
                         string.Empty,
                         group.First().ForeignTable,
-                        group.Select(key => key.ForeignColumn).ToList())
+                        [.. group.Select(key => key.ForeignColumn)])
                     {
                         OnDelete = group.First().OnDelete, OnUpdate = group.First().OnUpdate
-                    }).ToList()
+                    })
+                ]
             });
 
         return new DatabaseDefinition(tables)
         {
-            OtherObjects = database.Query(OtherObjectsSql, row => row.GetString(0), cancellationToken).ToList()
+            OtherObjects = [.. database.Query(OtherObjectsSql, row => row.GetString(0), cancellationToken)]
         };
     }
 

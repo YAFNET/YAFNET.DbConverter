@@ -52,8 +52,17 @@ internal abstract class RestoredBackup : ISourceDatabase
 
     public void Dispose()
     {
-        this.database?.Dispose();
-        this.DropDatabase();
+        this.Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+
+    protected virtual void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            this.database?.Dispose();
+            this.DropDatabase();
+        }
     }
 
     protected abstract SqlDatabase Restore(CancellationToken cancellationToken);

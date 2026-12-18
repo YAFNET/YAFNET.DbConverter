@@ -15,7 +15,8 @@ using YAF.DbConverter.Sql;
 /// <summary>
 /// Reads and writes a SQL Server database.
 /// </summary>
-public sealed class SqlServerDatabase : SqlDatabase
+public sealed class SqlServerDatabase(string connectionString) : SqlDatabase(new SqlConnection(
+    new SqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString))
 {
     private const int BatchRows = 5000;
 
@@ -24,12 +25,6 @@ public sealed class SqlServerDatabase : SqlDatabase
     private readonly List<DisabledKey> disabledKeys = [];
 
     private readonly List<(string Table, string Name)> disabledTriggers = [];
-
-    public SqlServerDatabase(string connectionString)
-        : base(new SqlConnection(
-                new SqlConnectionStringBuilder(connectionString) { Pooling = false }.ConnectionString))
-    {
-    }
 
     private protected override SqlDialect Dialect { get; } = new SqlServerDialect();
 
@@ -145,16 +140,17 @@ public sealed class SqlServerDatabase : SqlDatabase
         copy.BulkCopyTimeout = 0;
 
         using var batch = new DataTable();
-        foreach (var column in columns)
+        foreach (var name in columns.Select(column => column.Name))
         {
-            batch.Columns.Add(column.Name, typeof(object));
-            copy.ColumnMappings.Add(batch.Columns.Count - 1, column.Name);
+            batch.Columns.Add(name, typeof(object));
+            copy.ColumnMappings.Add(batch.Columns.Count - 1, name);
         }
 
         long bytes = 0;
         foreach (var row in rows)
         {
-            batch.Rows.Add(row.Select(value => value ?? DBNull.Value).ToArray());
+            object[] values = [.. row.Select(value => value ?? DBNull.Value)];
+            batch.Rows.Add(values);
             bytes += row.Sum(value => value is string text ? 2L * text.Length : (value as byte[])?.Length ?? 8);
 
             if (batch.Rows.Count >= BatchRows || bytes >= BatchBytes)
@@ -255,9 +251,11 @@ public sealed class SqlServerDatabase : SqlDatabase
     }
 
     private List<(string Table, string Name)> ReadNames(string view, string tableColumn, string condition) =>
-        this.Query(
+    [
+        .. this.Query(
             $"SELECT QUOTENAME(OBJECT_SCHEMA_NAME(o.{tableColumn})) + '.' + QUOTENAME(OBJECT_NAME(o.{tableColumn})), QUOTENAME(o.name) FROM sys.{view} o WHERE {condition}",
-            row => (row.GetString(0), row.GetString(1))).ToList();
+            row => (row.GetString(0), row.GetString(1)))
+    ];
 
     /// <summary>
     /// A foreign key that is off during the conversion, and a query for the number of rows that violate it.

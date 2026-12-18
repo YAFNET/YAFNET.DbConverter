@@ -181,10 +181,17 @@ public sealed class DatabaseType
     /// Gets a text for messages, without the password.
     /// </summary>
     /// <param name="location">The connection string or file.</param>
-    public string GetDisplayName(string location) =>
-        this.IsFile ? location
-        : this.ParseConnectionString(location) is { } connection ? $"{connection.Database} on {connection.Server}"
-        : "the destination";
+    public string GetDisplayName(string location)
+    {
+        if (this.IsFile)
+        {
+            return location;
+        }
+
+        return this.ParseConnectionString(location) is { } connection
+                   ? $"{connection.Database} on {connection.Server}"
+                   : "the destination";
+    }
 
     /// <summary>
     /// Opens a database to read it.
@@ -195,10 +202,20 @@ public sealed class DatabaseType
     /// database, which is deleted at the end.
     /// </param>
     /// <param name="warnings">The list for everything the user should know about a backup.</param>
-    public ISourceDatabase OpenSource(string location, string? server = null, ICollection<string>? warnings = null) =>
-        this.restoreBackup == null ? this.Open(location)
-        : server == null ? throw CreateMissingServerException(this.SourceServer!)
-        : CheckConnectionString(() => this.restoreBackup(location, server, warnings ?? []));
+    public ISourceDatabase OpenSource(string location, string? server = null, ICollection<string>? warnings = null)
+    {
+        if (this.restoreBackup == null)
+        {
+            return this.Open(location);
+        }
+
+        if (server == null)
+        {
+            throw CreateMissingServerException(this.SourceServer!);
+        }
+
+        return CheckConnectionString(() => this.restoreBackup(location, server, warnings ?? []));
+    }
 
     /// <summary>
     /// Opens a database to write it.
@@ -206,10 +223,17 @@ public sealed class DatabaseType
     /// <param name="location">The connection string or file.</param>
     /// <param name="mode">A file is created for new tables. On a server the database must already exist.</param>
     /// <param name="server">The connection string if <see cref="DestinationServer"/> is needed.</param>
-    public IDestinationDatabase OpenDestination(string location, ConversionMode mode, string? server = null) =>
-        this.createBackup != null ? CheckConnectionString(() => this.createBackup(location, server))
-        : this.IsFile && mode == ConversionMode.CreateTables ? SqliteDatabase.Create(location)
-        : this.Open(location);
+    public IDestinationDatabase OpenDestination(string location, ConversionMode mode, string? server = null)
+    {
+        if (this.createBackup != null)
+        {
+            return CheckConnectionString(() => this.createBackup(location, server));
+        }
+
+        return this.IsFile && mode == ConversionMode.CreateTables
+                   ? SqliteDatabase.Create(location)
+                   : this.Open(location);
+    }
 
     /// <summary>
     /// Reads the names of the databases of a server.
@@ -219,7 +243,7 @@ public sealed class DatabaseType
         // PostgreSQL always connects to a database, this one exists by default.
         var database = this == PostgreSql ? "postgres" : null;
         using var server = this.Open(this.CreateConnectionString(connection with { Database = database }));
-        return server.Query(this.databasesSql!, row => row.GetString(0)).ToList();
+        return [.. server.Query(this.databasesSql!, row => row.GetString(0))];
     }
 
     public string CreateConnectionString(ServerConnection connection) => this.format!(connection);

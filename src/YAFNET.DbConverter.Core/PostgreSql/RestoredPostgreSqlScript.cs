@@ -65,10 +65,17 @@ internal sealed partial class RestoredPostgreSqlScript(string connectionString, 
                              $"The script has the encoding {encoding.Groups[1].Value}. Create it again, with the option --encoding=UTF8 of pg_dump.");
         }
 
-        return SkippedStatement().IsMatch(header) || SkippedChange().IsMatch(header) ? Handling.Skip
-               : OptionalStatement().IsMatch(header) ? Handling.Try
-               : TableStatement().IsMatch(header) ? Handling.Run
-               : Handling.NotSupported;
+        if (SkippedStatement().IsMatch(header) || SkippedChange().IsMatch(header))
+        {
+            return Handling.Skip;
+        }
+
+        if (OptionalStatement().IsMatch(header))
+        {
+            return Handling.Try;
+        }
+
+        return TableStatement().IsMatch(header) ? Handling.Run : Handling.NotSupported;
     }
 
     private protected override void Run(

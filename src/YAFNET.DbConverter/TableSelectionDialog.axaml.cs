@@ -44,7 +44,8 @@ public partial class TableSelectionDialog : Window
     private void UpdateState()
     {
         var count = this.boxes.Count(box => box.IsChecked == true);
-        this.cbxAll.IsChecked = count == this.boxes.Count ? true : count == 0 ? false : null;
+        bool? someChecked = count == 0 ? false : null;
+        this.cbxAll.IsChecked = count == this.boxes.Count ? true : someChecked;
         this.btnOk.IsEnabled = count > 0;
     }
 

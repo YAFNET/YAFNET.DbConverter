@@ -90,7 +90,7 @@ public static class DatabaseConverter
             progress?.Invoke(new ConversionProgress("Creating the tables...", 0));
             var views = forum?.GetViews(tables) ?? [];
             var created = destination.CreateTables(tables, views);
-            plan = tables.Zip(created, (from, to) => new TablePair(from, to, PairColumns(from, to))).ToList();
+            plan = [.. tables.Zip(created, (from, to) => new TablePair(from, to, PairColumns(from, to)))];
             warnings.AddRange(
                 sourceDefinition.OtherObjects
                     .Except(views.Select(view => $"View {view.Name}"), StringComparer.OrdinalIgnoreCase)
@@ -99,7 +99,7 @@ public static class DatabaseConverter
         else
         {
             progress?.Invoke(new ConversionProgress("Deleting the existing rows...", 0));
-            ((IExistingDatabase)destination).ClearTables(plan.Select(pair => pair.Destination).ToList());
+            ((IExistingDatabase)destination).ClearTables([.. plan.Select(pair => pair.Destination)]);
         }
 
         var rows = CopyRows(source, destination, plan, progress, cancellationToken);
@@ -125,7 +125,7 @@ public static class DatabaseConverter
         {
             progress?.Invoke(new ConversionProgress($"Converting {from.DisplayName}...", Percent()));
 
-            var rows = source.ReadRows(from, columns.Select(pair => pair.Source).ToList(), cancellationToken);
+            var rows = source.ReadRows(from, [.. columns.Select(pair => pair.Source)], cancellationToken);
             destination.WriteRows(to, columns, Count(rows, from), from.LastIdentity);
         }
 
@@ -224,7 +224,7 @@ public static class DatabaseConverter
     }
 
     private static List<ColumnPair> PairColumns(TableDefinition from, TableDefinition to) =>
-        from.Columns.Zip(to.Columns, (source, target) => new ColumnPair(source, target)).ToList();
+        [.. from.Columns.Zip(to.Columns, (source, target) => new ColumnPair(source, target))];
 
     private static List<ColumnPair> PairExistingColumns(
         TableDefinition from,

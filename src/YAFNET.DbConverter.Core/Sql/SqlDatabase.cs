@@ -70,10 +70,15 @@ public abstract class SqlDatabase : SqlWriter, IExistingDatabase
         this.Transaction = null;
     }
 
-    public override void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        this.Transaction?.Dispose();
-        this.Connection.Dispose();
+        if (disposing)
+        {
+            this.Transaction?.Dispose();
+            this.Connection.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 
     internal IEnumerable<T> Query<T>(
@@ -131,7 +136,7 @@ public abstract class SqlDatabase : SqlWriter, IExistingDatabase
     /// </summary>
     private protected void FinishTables()
     {
-        foreach (var statement in this.FinalStatements)
+        foreach (var statement in this.GetFinalStatements())
         {
             this.TryExecute(statement);
         }
@@ -178,7 +183,7 @@ public abstract class SqlDatabase : SqlWriter, IExistingDatabase
         }
     }
 
-    private DbCommand CreateCommand(string sql)
+    private protected DbCommand CreateCommand(string sql)
     {
         var command = this.Connection.CreateCommand();
         command.CommandText = sql;

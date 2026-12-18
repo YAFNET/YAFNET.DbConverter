@@ -170,7 +170,7 @@ public class ForumTests
                        from key in table.ForeignKeys
                        select $"{table.Name} {key.Name} {key.OnDelete}";
 
-            return columns.Concat(keys).Concat(definition.OtherObjects).Order(StringComparer.Ordinal).ToList();
+            return [.. columns.Concat(keys).Concat(definition.OtherObjects).Order(StringComparer.Ordinal)];
         }
     }
 
@@ -203,7 +203,7 @@ public class ForumTests
     {
         var location = Environment.GetEnvironmentVariable(variable);
         Assert.SkipWhen(location == null, $"{variable} is not set");
-        return location!;
+        return location;
     }
 
     private static ConversionResult Convert(Server source, string sourceLocation, Server destination, string destinationLocation)
@@ -264,9 +264,19 @@ public class ForumTests
                     connection,
                     query,
                     row => (
-                        Values: string.Join('|', columns.Select((column, i) => column.Type.Contains("date") ? "date" : row.IsDBNull(i) ? "NULL" : Format(row, i, column.Type))),
+                        Values: string.Join('|', columns.Select((column, i) => GetText(row, i, column.Type))),
                         Dates: columns.Select((column, i) => column.Type.Contains("date") && !row.IsDBNull(i) ? row.GetDateTime(i) : (DateTime?)null).ToArray()));
-                return rows.OrderBy(row => row.Values, StringComparer.Ordinal).ThenBy(row => row.Dates.Max()).ToList();
+                return [.. rows.OrderBy(row => row.Values, StringComparer.Ordinal).ThenBy(row => row.Dates.Max())];
+            }
+
+            static string GetText(DbDataReader row, int index, string type)
+            {
+                if (type.Contains("date"))
+                {
+                    return "date";
+                }
+
+                return row.IsDBNull(index) ? "NULL" : Format(row, index, type);
             }
         }
 

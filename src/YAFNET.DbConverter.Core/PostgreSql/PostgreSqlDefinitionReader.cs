@@ -113,34 +113,39 @@ internal sealed partial class PostgreSqlDefinitionReader(
             cancellationToken).ToList();
 
         var tables = names.ConvertAll(
-            table => new TableDefinition(table.Schema, table.Name, columns[table.Id].ToList())
+            table => new TableDefinition(table.Schema, table.Name, [.. columns[table.Id]])
             {
                 RowCount = this.CountRows(table.Schema, table.Name),
                 LastIdentity = this.ReadLastIdentity(table.Schema, table.Name, columns[table.Id]),
-                PrimaryKey = indexes[table.Id].Where(index => index.IsPrimaryKey).Select(index => index.Column.Name)
-                    .ToList(),
-                Indexes = indexes[table.Id].Where(index => !index.IsPrimaryKey).GroupBy(index => index.Name).Select(
-                    group => IndexFilter.Apply(
-                        new IndexDefinition(
-                            group.Key,
-                            group.Select(index => index.Column).ToList(),
-                            group.First().IsUnique),
-                        group.First().Filter)).ToList(),
-                ForeignKeys = foreignKeys[table.Id].GroupBy(key => key.Name).Select(
-                    group => new ForeignKeyDefinition(
+                PrimaryKey =
+                    [.. indexes[table.Id].Where(index => index.IsPrimaryKey).Select(index => index.Column.Name)],
+                Indexes =
+                [
+                    .. indexes[table.Id].Where(index => !index.IsPrimaryKey).GroupBy(index => index.Name)
+                        .Select(group => IndexFilter.Apply(
+                            new IndexDefinition(
+                                group.Key,
+                                [.. group.Select(index => index.Column)],
+                                group.First().IsUnique),
+                            group.First().Filter))
+                ],
+                ForeignKeys =
+                [
+                    .. foreignKeys[table.Id].GroupBy(key => key.Name).Select(group => new ForeignKeyDefinition(
                         group.Key,
-                        group.Select(key => key.Column).ToList(),
+                        [.. group.Select(key => key.Column)],
                         group.First().ForeignSchema,
                         group.First().ForeignTable,
-                        group.Select(key => key.ForeignColumn).ToList())
+                        [.. group.Select(key => key.ForeignColumn)])
                     {
                         OnDelete = group.First().OnDelete, OnUpdate = group.First().OnUpdate
-                    }).ToList()
+                    })
+                ]
             });
 
         return new DatabaseDefinition(tables)
         {
-            OtherObjects = database.Query(OtherObjectsSql, row => row.GetString(0), cancellationToken).ToList()
+            OtherObjects = [.. database.Query(OtherObjectsSql, row => row.GetString(0), cancellationToken)]
         };
     }
 
@@ -164,8 +169,12 @@ internal sealed partial class PostgreSqlDefinitionReader(
                 "varchar" or "bpchar" when modifier > 4 => modifier - 4,
                 _ => null
             },
-            Precision = nativeType == "numeric" && modifier > 4 ? ((modifier - 4) >> 16) & 0xFFFF
-                        : nativeType == "money" ? 19 : 0,
+            Precision = nativeType switch
+            {
+                "numeric" when modifier > 4 => ((modifier - 4) >> 16) & 0xFFFF,
+                "money" => 19,
+                _ => 0
+            },
             Scale = type switch
             {
                 ColumnType.Decimal when nativeType == "money" => 2,

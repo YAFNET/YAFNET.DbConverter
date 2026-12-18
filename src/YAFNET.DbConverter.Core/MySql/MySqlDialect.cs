@@ -158,8 +158,11 @@ internal sealed class MySqlDialect : ScriptDialect
 
         // Longer columns would soon exceed the maximum size of a row, 65535 bytes.
         var maxLength = isKey ? MaxKeyLength : ShortTextLength;
-        var type = column.Length > 0 && column.Length <= maxLength ? $"varchar({column.Length})"
-                   : isKey ? $"varchar({ShortTextLength})" : "longtext";
+        var type = isKey ? $"varchar({ShortTextLength})" : "longtext";
+        if (column.Length > 0 && column.Length <= maxLength)
+        {
+            type = $"varchar({column.Length})";
+        }
 
         return $"{type} CHARACTER SET utf8mb4 COLLATE {collation}";
     }

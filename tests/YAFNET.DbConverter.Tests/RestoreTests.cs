@@ -223,16 +223,16 @@ public sealed class RestoreTests : IDisposable
         source.Execute($"BACKUP DATABASE {source.Name} TO DISK = '{file}'");
         source.Execute($"UPDATE Items SET Text = N'newest' WHERE Id = 2; BACKUP DATABASE {source.Name} TO DISK = '{file}'");
         var expected = source.Query(BackupTests.AllValues);
-        var path = source.Query($"SELECT TOP 1 physical_device_name FROM msdb.dbo.backupmediafamily WHERE physical_device_name LIKE '%{file}'");
+        var backupPath = source.Query($"SELECT TOP 1 physical_device_name FROM msdb.dbo.backupmediafamily WHERE physical_device_name LIKE '%{file}'");
         try
         {
-            Assert.Empty(ReadBackup(path, source.Location, result).Warnings);
+            Assert.Empty(ReadBackup(backupPath, source.Location, result).Warnings);
             Assert.Equal(expected, result.Query(BackupTests.AllValues));
 
             // Later changes are not read, so there has to be a warning.
             source.Execute($"DELETE FROM Items WHERE Id = 2; BACKUP DATABASE {source.Name} TO DISK = '{file}' WITH DIFFERENTIAL");
             using var second = new TestDatabase(Server.SqlServer);
-            Assert.Contains("newer differential", Assert.Single(ReadBackup(path, source.Location, second).Warnings));
+            Assert.Contains("newer differential", Assert.Single(ReadBackup(backupPath, source.Location, second).Warnings));
             Assert.Equal(expected, second.Query(BackupTests.AllValues));
 
             // A login that may only create databases does not exist in the backup.
@@ -243,7 +243,7 @@ public sealed class RestoreTests : IDisposable
                 var server = new SqlConnectionStringBuilder(source.Location) { UserID = login, Password = "Passw0rd!x" };
                 Assert.Contains(
                     "sysadmin",
-                    Assert.Throws<ConversionException>(() => ReadBackup(path, server.ConnectionString, second)).Message);
+                    Assert.Throws<ConversionException>(() => ReadBackup(backupPath, server.ConnectionString, second)).Message);
             }
             finally
             {
@@ -254,7 +254,7 @@ public sealed class RestoreTests : IDisposable
         }
         finally
         {
-            source.Execute($"EXEC master.sys.xp_delete_files '{path}'");
+            source.Execute($"EXEC master.sys.xp_delete_files '{backupPath}'");
         }
     }
 

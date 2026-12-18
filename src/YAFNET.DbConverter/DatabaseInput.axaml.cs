@@ -57,7 +57,12 @@ public partial class DatabaseInput : UserControl
         this.lblServer.Text = $"{server?.Name}:";
         this.txtServer.PlaceholderText = server?.ServerExample;
         this.txtServer.Text = string.Empty;
-        this.lblLocation.Text = this.Type.IsBackup ? "Backup file:" : this.Type.IsFile ? "Database file:" : "Connection string:";
+        this.lblLocation.Text = this.Type switch
+        {
+            { IsBackup: true } => "Backup file:",
+            { IsFile: true } => "Database file:",
+            _ => "Connection string:"
+        };
         this.btnSelect.Content = this.Type.IsFile ? "Browse..." : "Create...";
         this.txtLocation.PlaceholderText = this.Type.Example;
         this.txtLocation.Text = string.Empty;
@@ -105,7 +110,7 @@ public partial class DatabaseInput : UserControl
     {
         FilePickerFileType[] types =
         [
-            new(this.Type.Name) { Patterns = this.Type.FileExtensions.Select(extension => $"*{extension}").ToList() },
+            new(this.Type.Name) { Patterns = [.. this.Type.FileExtensions.Select(extension => $"*{extension}")] },
             new("All files") { Patterns = ["*"] }
         ];
 

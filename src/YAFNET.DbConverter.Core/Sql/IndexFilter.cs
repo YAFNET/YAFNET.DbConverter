@@ -22,7 +22,7 @@ internal static partial class IndexFilter
         var conditions = And().Split(filter.Trim()).Select(part => NotNullCondition().Match(part)).ToList();
 
         return conditions.TrueForAll(match => match.Success)
-                   ? index with { NotNullColumns = conditions.Select(match => GetName(match.Groups[1].Value)).ToList() }
+                   ? index with { NotNullColumns = [.. conditions.Select(match => GetName(match.Groups[1].Value))] }
                    : index with { UnsupportedFilter = filter };
     }
 

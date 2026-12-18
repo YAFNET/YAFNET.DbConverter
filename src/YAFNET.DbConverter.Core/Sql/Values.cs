@@ -14,9 +14,9 @@ internal static class Values
 {
     private const int MaxDecimalDigits = 28;
 
-    private readonly static CultureInfo Culture = CultureInfo.InvariantCulture;
+    private static readonly CultureInfo Culture = CultureInfo.InvariantCulture;
 
-    private readonly static string[] DateFormats =
+    private static readonly string[] DateFormats =
     [
         "yyyy-MM-dd HH:mm:ss.FFFFFFF", "yyyy-MM-dd HH:mm:ss.FFFFFFFK", "yyyy-MM-ddTHH:mm:ss.FFFFFFF",
         "yyyy-MM-ddTHH:mm:ss.FFFFFFFK", "yyyy-MM-dd", "yyyyMMdd", "yyyy-MM-dd HH:mm", "yyyy-MM-ddTHH:mm"

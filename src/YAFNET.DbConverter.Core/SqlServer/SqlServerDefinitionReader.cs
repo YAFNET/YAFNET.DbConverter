@@ -103,36 +103,40 @@ internal sealed class SqlServerDefinitionReader(SqlServerDatabase database, Canc
             row =>
             {
                 var id = row.GetInt32(0);
-                return new TableDefinition(row.GetString(1), row.GetString(2), columns[id].ToList())
+                return new TableDefinition(row.GetString(1), row.GetString(2), [.. columns[id]])
                 {
                     RowCount = row.IsDBNull(3) ? 0 : row.GetInt64(3),
                     LastIdentity = row.IsDBNull(4) ? null : row.GetInt64(4),
-                    PrimaryKey = indexes[id].Where(index => index.IsPrimaryKey).Select(index => index.Column.Name)
-                        .ToList(),
-                    Indexes = indexes[id].Where(index => !index.IsPrimaryKey).GroupBy(index => index.Name).Select(
-                        group => IndexFilter.Apply(
-                            new IndexDefinition(
-                                group.Key,
-                                group.Select(index => index.Column).ToList(),
-                                group.First().IsUnique),
-                            group.First().Filter)).ToList(),
-                    ForeignKeys = foreignKeys[id].GroupBy(key => key.Name).Select(
-                        group => new ForeignKeyDefinition(
+                    PrimaryKey = [.. indexes[id].Where(index => index.IsPrimaryKey).Select(index => index.Column.Name)],
+                    Indexes =
+                    [
+                        .. indexes[id].Where(index => !index.IsPrimaryKey).GroupBy(index => index.Name).Select(group =>
+                            IndexFilter.Apply(
+                                new IndexDefinition(
+                                    group.Key,
+                                    [.. group.Select(index => index.Column)],
+                                    group.First().IsUnique),
+                                group.First().Filter))
+                    ],
+                    ForeignKeys =
+                    [
+                        .. foreignKeys[id].GroupBy(key => key.Name).Select(group => new ForeignKeyDefinition(
                             group.Key,
-                            group.Select(key => key.Column).ToList(),
+                            [.. group.Select(key => key.Column)],
                             group.First().ForeignSchema,
                             group.First().ForeignTable,
-                            group.Select(key => key.ForeignColumn).ToList())
+                            [.. group.Select(key => key.ForeignColumn)])
                         {
                             OnDelete = group.First().OnDelete, OnUpdate = group.First().OnUpdate
-                        }).ToList()
+                        })
+                    ]
                 };
             },
             cancellationToken).ToList();
 
         return new DatabaseDefinition(tables)
         {
-            OtherObjects = database.Query(OtherObjectsSql, row => row.GetString(0), cancellationToken).ToList()
+            OtherObjects = [.. database.Query(OtherObjectsSql, row => row.GetString(0), cancellationToken)]
         };
     }
 

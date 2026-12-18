@@ -73,7 +73,11 @@ internal sealed class SqlServerDialect : SqlDialect
 
     private string GetTextType(ColumnDefinition column, bool isKey)
     {
-        var length = column.Length is > 0 and <= 4000 ? $"{column.Length}" : isKey ? $"{MaxKeyLength}" : "max";
+        var length = isKey ? $"{MaxKeyLength}" : "max";
+        if (column.Length is > 0 and <= 4000)
+        {
+            length = $"{column.Length}";
+        }
 
         return column.IgnoresCase || this.IsForum ? $"nvarchar({length})" : $"nvarchar({length}) COLLATE Latin1_General_100_CS_AS";
     }

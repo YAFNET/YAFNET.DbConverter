@@ -4,6 +4,7 @@
 namespace YAF.DbConverter.Tests;
 
 using System.Data.Common;
+using System.Globalization;
 
 using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
@@ -138,7 +139,7 @@ public sealed class TestDatabase : IDisposable
                 string.Join(
                     '|',
                     Enumerable.Range(0, reader.FieldCount)
-                        .Select(i => reader.IsDBNull(i) ? "NULL" : FormattableString.Invariant($"{reader.GetValue(i)}"))));
+                        .Select(i => reader.IsDBNull(i) ? "NULL" : string.Create(CultureInfo.InvariantCulture, $"{reader.GetValue(i)}"))));
         }
 
         return string.Join('\n', rows);

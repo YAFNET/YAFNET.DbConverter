@@ -8,14 +8,16 @@ namespace YAF.DbConverter.Sql;
 /// </summary>
 internal sealed class UniqueNames(SqlDialect dialect)
 {
-    private readonly HashSet<string> usedNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> usedNames = [with(StringComparer.OrdinalIgnoreCase)];
 
     public string Create(string name)
     {
         var result = this.Shorten(name, string.Empty);
-        for (var i = 2; !this.usedNames.Add(result); i++)
+        var number = 2;
+        while (!this.usedNames.Add(result))
         {
-            result = this.Shorten(name, $"_{i}");
+            result = this.Shorten(name, $"_{number}");
+            number++;
         }
 
         return result;

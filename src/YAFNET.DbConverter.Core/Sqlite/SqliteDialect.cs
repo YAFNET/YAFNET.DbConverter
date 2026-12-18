@@ -22,11 +22,16 @@ internal sealed class SqliteDialect : SqlDialect
     public override string GetTableName(string name) =>
         name.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase) ? $"_{name}" : name;
 
-    public override string GetNativeType(ColumnDefinition column, bool isKey) =>
-        this.IsForum ? GetForumType(column)
-        : column is { IgnoresCase: true, Type: ColumnType.String }
-            ? $"{SqliteTypes.GetNativeType(column)} COLLATE NOCASE"
-        : SqliteTypes.GetNativeType(column);
+    public override string GetNativeType(ColumnDefinition column, bool isKey)
+    {
+        if (this.IsForum)
+        {
+            return GetForumType(column);
+        }
+
+        var type = SqliteTypes.GetNativeType(column);
+        return column is { IgnoresCase: true, Type: ColumnType.String } ? $"{type} COLLATE NOCASE" : type;
+    }
 
     /// <summary>
     /// SQLite can only number the rows of a table if the column is the whole primary key.

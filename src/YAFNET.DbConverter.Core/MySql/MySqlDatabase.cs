@@ -93,10 +93,10 @@ public sealed class MySqlDatabase : SqlDatabase
         }
     }
 
-    public override void Dispose()
+    protected override void Dispose(bool disposing)
     {
         // MySQL can't undo the creation of tables.
-        if (this.createdTables.Count > 0)
+        if (disposing && this.createdTables.Count > 0)
         {
             try
             {
@@ -108,7 +108,7 @@ public sealed class MySqlDatabase : SqlDatabase
             }
         }
 
-        base.Dispose();
+        base.Dispose(disposing);
     }
 
     private protected override void OnOpened()

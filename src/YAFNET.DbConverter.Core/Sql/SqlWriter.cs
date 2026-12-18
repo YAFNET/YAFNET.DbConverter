@@ -25,7 +25,7 @@ public abstract class SqlWriter : IDestinationDatabase
     /// <summary>
     /// Gets the statements for the new tables that have to run after the rows were written.
     /// </summary>
-    private protected IEnumerable<OptionalStatement> FinalStatements =>
+    private protected IEnumerable<OptionalStatement> GetFinalStatements() =>
         this.builder == null
             ? []
             : [.. this.builder.IndexStatements, .. this.builder.ForeignKeyStatements, .. this.builder.ViewStatements];
@@ -63,7 +63,7 @@ public abstract class SqlWriter : IDestinationDatabase
         long count = 0;
         var rounded = new bool[columns.Count];
 
-        this.WriteRows(table, columns.Select(pair => pair.Destination).ToList(), ConvertRows());
+        this.WriteRows(table, [.. columns.Select(pair => pair.Destination)], ConvertRows());
 
         for (var i = 0; i < columns.Count; i++)
         {
@@ -107,7 +107,16 @@ public abstract class SqlWriter : IDestinationDatabase
 
     public abstract void Commit();
 
-    public abstract void Dispose();
+    public void Dispose()
+    {
+        this.Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+
+    protected virtual void Dispose(bool disposing)
+    {
+        // There is nothing to release here, only in the derived classes.
+    }
 
     private protected abstract void Execute(string sql);
 
