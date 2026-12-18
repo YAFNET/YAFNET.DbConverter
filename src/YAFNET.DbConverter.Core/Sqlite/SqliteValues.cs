@@ -62,13 +62,13 @@ internal static class SqliteValues
     }
 
     /// <summary>
-    /// Gets a default value as SQL expression, null if there is none.
+    /// Gets a default value as SQL expression, null if it is not possible.
     /// </summary>
-    public static string? GetDefault(ColumnDefinition column, bool datesAreUtc)
+    public static string? GetDefault(DefaultValue value, ColumnType type, bool datesAreUtc)
     {
         const string Now = "strftime('%Y-%m-%d %H:%M:%f','now'";
 
-        switch (column.Default)
+        switch (value)
         {
             case DefaultValue.Now or DefaultValue.UtcNow when datesAreUtc:
                 return $"({Now})||'Z')";
@@ -80,7 +80,7 @@ internal static class SqliteValues
                 return "(randomblob(16))";
             case DefaultValue.Constant constant:
                 var isRounded = false;
-                return Convert(constant.Value, column.Type, datesAreUtc, ref isRounded) switch
+                return Convert(constant.Value, type, datesAreUtc, ref isRounded) switch
                 {
                     string text => $"'{text.Replace("'", "''")}'",
                     byte[] bytes => $"x'{System.Convert.ToHexString(bytes)}'",

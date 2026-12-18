@@ -3,20 +3,19 @@
 
 namespace YAF.DbConverter.Sqlite;
 
-using System.Data;
+using System.Data.Common;
 
 using Microsoft.Data.Sqlite;
 
 using YAF.DbConverter.Schema;
+using YAF.DbConverter.Sql;
 
 /// <summary>
 /// Reads and writes a SQLite database.
 /// </summary>
-public sealed class SqliteDatabase : IDestinationDatabase
+public sealed class SqliteDatabase : SqlDatabase
 {
     private const int DatabaseIsBusy = 5;
-
-    private readonly SqliteConnection connection;
 
     private readonly string path;
 
@@ -27,97 +26,54 @@ public sealed class SqliteDatabase : IDestinationDatabase
 
     private readonly List<string> triggers = [];
 
-    private SqliteTransaction? transaction;
-
-    private bool datesAreUtc;
-
-    private ICollection<string> warnings = [];
-
-    private SqliteDatabase(string path, bool isNew)
+    private SqliteDatabase(string path, string? temporaryPath, SqliteOpenMode mode)
+        : base(
+            new SqliteConnection(
+                new SqliteConnectionStringBuilder
+                {
+                    DataSource = temporaryPath ?? path, Mode = mode, Pooling = false, DefaultTimeout = 5
+                }.ConnectionString))
     {
-        this.path = Path.GetFullPath(path);
-        this.temporaryPath = isNew ? $"{this.path}.converting" : null;
-
-        if (this.temporaryPath != null)
-        {
-            File.Delete(this.temporaryPath);
-        }
-
-        this.connection = new SqliteConnection(
-            new SqliteConnectionStringBuilder
-            {
-                DataSource = this.temporaryPath ?? this.path,
-                Mode = isNew ? SqliteOpenMode.ReadWriteCreate : SqliteOpenMode.ReadWrite,
-                Pooling = false,
-                DefaultTimeout = 5
-            }.ConnectionString);
-
-        try
-        {
-            this.connection.Open();
-
-            // The rows are not written in the order of the foreign keys, they are checked at the end.
-            this.Execute("PRAGMA foreign_keys = OFF");
-        }
-        catch
-        {
-            this.Dispose();
-            throw;
-        }
+        this.path = path;
+        this.temporaryPath = temporaryPath;
     }
+
+    private protected override SqlDialect Dialect { get; } = new SqliteDialect();
 
     /// <summary>
     /// Opens an existing database.
     /// </summary>
     public static SqliteDatabase Open(string path) =>
         File.Exists(path)
-            ? new SqliteDatabase(path, false)
+            ? new SqliteDatabase(Path.GetFullPath(path), null, SqliteOpenMode.ReadWrite)
             : throw new ConversionException($"The SQLite database {path} does not exist.");
 
     /// <summary>
     /// Creates a database. An existing file is replaced when the conversion has succeeded.
     /// </summary>
-    public static SqliteDatabase Create(string path) =>
-        Directory.Exists(Path.GetDirectoryName(Path.GetFullPath(path)))
-            ? new SqliteDatabase(path, true)
-            : throw new ConversionException($"The folder of {path} does not exist.");
-
-    public DatabaseDefinition ReadDefinition(CancellationToken cancellationToken)
+    public static SqliteDatabase Create(string path)
     {
-        var tables = this.Query(
-            "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name",
-            row => (Name: row.GetString(0), Sql: row.GetString(1))).ToList();
+        var fullPath = Path.GetFullPath(path);
+        if (!Directory.Exists(Path.GetDirectoryName(fullPath)))
+        {
+            throw new ConversionException($"The folder of {path} does not exist.");
+        }
 
-        return new DatabaseDefinition(tables.Select(table => this.ReadTable(table.Name, table.Sql)).ToList());
+        var temporaryPath = $"{fullPath}.converting";
+        File.Delete(temporaryPath);
+        return new SqliteDatabase(fullPath, temporaryPath, SqliteOpenMode.ReadWriteCreate);
     }
 
-    public IEnumerable<object?[]> ReadRows(
-        TableDefinition table,
-        IReadOnlyList<ColumnDefinition> columns,
-        CancellationToken cancellationToken)
+    public override string GetIdentity() => OperatingSystem.IsWindows() ? this.path.ToUpperInvariant() : this.path;
+
+    public override DatabaseDefinition ReadDefinition(CancellationToken cancellationToken) =>
+        new SqliteDefinitionReader(this, cancellationToken).Read();
+
+    public override void Begin(bool datesAreUtc, ICollection<string> warnings)
     {
-        var values = new object?[columns.Count];
-
-        return this.Query(
-            $"SELECT {SqliteNames.QuoteList(columns.Select(column => column.Name))} FROM {SqliteNames.Quote(table.Name)}",
-            row =>
-            {
-                for (var i = 0; i < values.Length; i++)
-                {
-                    values[i] = row.IsDBNull(i) ? null : row.GetValue(i);
-                }
-
-                return values;
-            });
-    }
-
-    public void Begin(bool datesAreUtc, ICollection<string> warnings)
-    {
-        this.datesAreUtc = datesAreUtc;
-        this.warnings = warnings;
         try
         {
-            this.transaction = this.connection.BeginTransaction(IsolationLevel.Serializable);
+            base.Begin(datesAreUtc, warnings);
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode == DatabaseIsBusy)
         {
@@ -127,148 +83,10 @@ public sealed class SqliteDatabase : IDestinationDatabase
         }
     }
 
-    public IReadOnlyList<TableDefinition> CreateTables(IReadOnlyList<TableDefinition> tables)
-    {
-        var builder = new SqliteTableBuilder(tables, this.datesAreUtc, this.warnings);
-        foreach (var sql in builder.Statements)
-        {
-            this.Execute(sql);
-        }
-
-        return builder.Tables;
-    }
-
-    public void ClearTables(IReadOnlyList<TableDefinition> tables)
-    {
-        this.RemoveTriggers(tables);
-
-        foreach (var table in tables)
-        {
-            this.Execute($"DELETE FROM {SqliteNames.Quote(table.Name)}");
-        }
-    }
-
-    public long WriteRows(
-        TableDefinition table,
-        IReadOnlyList<ColumnPair> columns,
-        IEnumerable<object?[]> rows,
-        long? lastIdentity)
-    {
-        var parameters = Enumerable.Range(0, columns.Count).Select(i => $"$p{i}").ToList();
-        using var command = this.CreateCommand(
-            $"INSERT INTO {SqliteNames.Quote(table.Name)} ({SqliteNames.QuoteList(columns.Select(pair => pair.Destination.Name))}) VALUES ({string.Join(", ", parameters)})");
-        foreach (var parameter in parameters)
-        {
-            command.Parameters.Add(new SqliteParameter { ParameterName = parameter });
-        }
-
-        var rounded = new bool[columns.Count];
-        long count = 0;
-        foreach (var row in rows)
-        {
-            for (var i = 0; i < columns.Count; i++)
-            {
-                command.Parameters[i].Value = SqliteValues.Convert(
-                    row[i],
-                    columns[i].Source.Type,
-                    this.datesAreUtc,
-                    ref rounded[i]);
-            }
-
-            try
-            {
-                command.ExecuteNonQuery();
-            }
-            catch (SqliteException ex)
-            {
-                throw new ConversionException($"Row {count + 1} of table {table.Name} can't be written: {ex.Message}", ex);
-            }
-
-            count++;
-        }
-
-        for (var i = 0; i < columns.Count; i++)
-        {
-            if (rounded[i])
-            {
-                this.warnings.Add($"Some numbers of {table.Name}.{columns[i].Destination.Name} have too many digits for SQLite and were rounded");
-            }
-        }
-
-        if (table.Columns.Any(column => column.IsIdentity))
-        {
-            this.SetLastIdentity(table, lastIdentity);
-        }
-
-        return count;
-    }
-
-    public void Commit()
-    {
-        foreach (var trigger in this.triggers)
-        {
-            this.Execute(trigger);
-        }
-
-        this.CheckForeignKeys();
-        this.transaction!.Commit();
-
-        if (this.temporaryPath == null)
-        {
-            return;
-        }
-
-        this.connection.Dispose();
-
-        // A remaining journal of the replaced database would damage the new one.
-        foreach (var suffix in new[] { "-wal", "-shm", "-journal" })
-        {
-            File.Delete(this.path + suffix);
-        }
-
-        File.Move(this.temporaryPath, this.path, true);
-    }
-
-    public void Dispose()
-    {
-        this.transaction?.Dispose();
-        this.connection.Dispose();
-
-        if (this.temporaryPath != null)
-        {
-            File.Delete(this.temporaryPath);
-            File.Delete($"{this.temporaryPath}-journal");
-        }
-    }
-
-    private static string QuoteText(string text) => $"'{text.Replace("'", "''")}'";
-
-    private TableDefinition ReadTable(string name, string sql)
-    {
-        var hasAutoIncrement = sql.Contains("AUTOINCREMENT", StringComparison.OrdinalIgnoreCase);
-        var columns = this.Query(
-            $"SELECT name, type, \"notnull\", dflt_value, pk, hidden FROM pragma_table_xinfo({QuoteText(name)}) ORDER BY cid",
-            row => (Definition: new ColumnDefinition(row.GetString(0), SqliteTypes.GetColumnType(row.GetString(1)))
-                                {
-                                    NativeType = row.GetString(1),
-                                    IsNullable = row.GetInt32(2) == 0,
-                                    Default = row.IsDBNull(3) ? null : new DefaultValue.Unsupported(row.GetString(3)),
-                                    IsIdentity = row.GetInt32(4) > 0 && hasAutoIncrement,
-                                    IsComputed = row.GetInt32(5) > 1
-                                }, KeyPosition: row.GetInt32(4))).ToList();
-
-        return new TableDefinition(string.Empty, name, columns.Select(column => column.Definition).ToList())
-        {
-            PrimaryKey = columns.Where(column => column.KeyPosition > 0).OrderBy(column => column.KeyPosition)
-                .Select(column => column.Definition.Name).ToList(),
-            RowCount = this.Query($"SELECT count(*) FROM {SqliteNames.Quote(name)}", row => row.GetInt64(0)).Single()
-        };
-    }
-
     /// <summary>
-    /// Removes the triggers until the end, as the rows already contain what they did in the source.
+    /// Deletes the rows. The triggers are removed until the end, as they already ran in the source.
     /// </summary>
-    private void RemoveTriggers(IReadOnlyList<TableDefinition> tables)
+    public override void ClearTables(IReadOnlyList<TableDefinition> tables)
     {
         var found = this.Query(
                 "SELECT name, sql, tbl_name FROM sqlite_master WHERE type = 'trigger'",
@@ -279,19 +97,129 @@ public sealed class SqliteDatabase : IDestinationDatabase
         foreach (var (name, sql, _) in found)
         {
             this.triggers.Add(sql);
-            this.Execute($"DROP TRIGGER {SqliteNames.Quote(name)}");
+            this.Execute($"DROP TRIGGER {this.Dialect.Quote(name)}");
+        }
+
+        foreach (var table in tables)
+        {
+            this.Execute($"DELETE FROM {this.QuoteTable(table)}");
         }
     }
 
-    /// <summary>
-    /// Continues the numbering where the source stopped, so that the numbers of deleted rows are not used again.
-    /// </summary>
-    private void SetLastIdentity(TableDefinition table, long? lastIdentity)
+    public override void Commit()
     {
-        var key = SqliteNames.Quote(table.Columns.First(column => column.IsIdentity).Name);
-        this.Execute($"DELETE FROM sqlite_sequence WHERE name = {QuoteText(table.Name)}");
+        this.CreateIndexesAndForeignKeys();
+        foreach (var trigger in this.triggers)
+        {
+            this.Execute(trigger);
+        }
+
+        this.CheckForeignKeys();
+        base.Commit();
+
+        if (this.temporaryPath == null)
+        {
+            return;
+        }
+
+        this.Connection.Dispose();
+
+        // A remaining journal of the replaced database would damage the new one.
+        foreach (var suffix in new[] { "-wal", "-shm", "-journal" })
+        {
+            File.Delete(this.path + suffix);
+        }
+
+        File.Move(this.temporaryPath, this.path, true);
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+
+        if (this.temporaryPath != null)
+        {
+            File.Delete(this.temporaryPath);
+            File.Delete($"{this.temporaryPath}-journal");
+        }
+    }
+
+    private protected override void OnOpened()
+    {
+        // The rows are not written in the order of the foreign keys, they are checked at the end.
+        this.Execute("PRAGMA foreign_keys = OFF");
+    }
+
+    private protected override object? ReadValue(DbDataReader reader, int index, ColumnDefinition column)
+    {
+        var value = reader.GetValue(index);
+
+        // A text column can contain bytes. The type of the destination decides if they are allowed.
+        return value is byte[] && column.Type != ColumnType.Guid ? value : Values.Convert(value, column.Type);
+    }
+
+    private protected override object? ConvertValue(object? value, ColumnPair columns, ref bool isRounded) =>
+        SqliteValues.Convert(value, columns.Source.Type, this.DatesAreUtc, ref isRounded);
+
+    private protected override void AddRounded(TableDefinition table, ColumnPair columns)
+    {
+        this.Warnings.Add($"Some numbers of {table.Name}.{columns.Destination.Name} have too many digits for SQLite and were rounded");
+    }
+
+    private protected override void WriteRows(
+        TableDefinition table,
+        IReadOnlyList<ColumnDefinition> columns,
+        IEnumerable<object?[]> rows)
+    {
+        var parameters = Enumerable.Range(0, columns.Count).Select(i => $"$p{i}").ToList();
+        using var command = ((SqliteConnection)this.Connection).CreateCommand();
+        command.Transaction = (SqliteTransaction?)this.Transaction;
+        command.CommandText =
+            $"INSERT INTO {this.QuoteTable(table)} ({this.Dialect.QuoteList(columns.Select(column => column.Name))}) VALUES ({string.Join(", ", parameters)})";
+        foreach (var parameter in parameters)
+        {
+            command.Parameters.Add(new SqliteParameter { ParameterName = parameter });
+        }
+
+        long count = 0;
+        foreach (var row in rows)
+        {
+            count++;
+            for (var i = 0; i < row.Length; i++)
+            {
+                command.Parameters[i].Value = row[i];
+            }
+
+            try
+            {
+                command.ExecuteNonQuery();
+            }
+            catch (SqliteException ex)
+            {
+                throw new ConversionException($"Row {count} of table {table.Name} can't be written: {ex.Message}", ex);
+            }
+        }
+    }
+
+    private protected override void SetLastIdentity(TableDefinition table, ColumnDefinition column, long lastIdentity)
+    {
+        var name = QuoteText(table.Name);
+        if (this.QueryValue<long>(
+                $"SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = {name} AND sql LIKE '%AUTOINCREMENT%'") == 0)
+        {
+            return;
+        }
+
+        this.Execute($"DELETE FROM sqlite_sequence WHERE name = {name}");
         this.Execute(
-            $"INSERT INTO sqlite_sequence (name, seq) SELECT {QuoteText(table.Name)}, max(coalesce(max({key}), 0), {lastIdentity ?? 0}) FROM {SqliteNames.Quote(table.Name)}");
+            $"INSERT INTO sqlite_sequence (name, seq) SELECT {name}, max(coalesce(max({this.Dialect.Quote(column.Name)}), 0), {lastIdentity}) FROM {this.QuoteTable(table)}");
+    }
+
+    /// <summary>
+    /// A new database is always empty.
+    /// </summary>
+    private protected override void CheckNewTables(IReadOnlyList<TableDefinition> tables)
+    {
     }
 
     private void CheckForeignKeys()
@@ -300,31 +228,7 @@ public sealed class SqliteDatabase : IDestinationDatabase
             .CountBy(violation => violation);
         foreach (var ((table, parent), count) in violations)
         {
-            this.warnings.Add($"{count} rows of {table} refer to rows of {parent} that do not exist");
-        }
-    }
-
-    private SqliteCommand CreateCommand(string sql)
-    {
-        var command = this.connection.CreateCommand();
-        command.CommandText = sql;
-        command.Transaction = this.transaction;
-        return command;
-    }
-
-    private void Execute(string sql)
-    {
-        using var command = this.CreateCommand(sql);
-        command.ExecuteNonQuery();
-    }
-
-    private IEnumerable<T> Query<T>(string sql, Func<SqliteDataReader, T> read)
-    {
-        using var command = this.CreateCommand(sql);
-        using var reader = command.ExecuteReader();
-        while (reader.Read())
-        {
-            yield return read(reader);
+            this.Warnings.Add($"{count} rows of {table} refer to rows of {parent} that do not exist");
         }
     }
 }

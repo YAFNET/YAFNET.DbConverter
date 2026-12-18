@@ -7,12 +7,9 @@ using System.Text;
 
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
 using YAF.DbConverter.Schema;
-using YAF.DbConverter.Sqlite;
-using YAF.DbConverter.SqlServer;
 
 public partial class MainWindow : Window
 {
@@ -23,6 +20,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         this.InitializeComponent();
+        this.inpDestination.Type = DatabaseType.Sqlite;
         this.Title = $"YAF.NET Database Converter {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
     }
 
@@ -39,46 +37,14 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
-    private void Input_Changed(object? sender, RoutedEventArgs e)
+    private void Input_Changed(object? sender, EventArgs e)
     {
-        this.btnStart.IsEnabled = TextOf(this.txtSource).Length > 0 && TextOf(this.txtDestination).Length > 0;
+        this.btnStart.IsEnabled = this.inpSource.Location.Length > 0 && this.inpDestination.Location.Length > 0;
     }
 
-    private async void Connection_Click(object? sender, RoutedEventArgs e)
+    private void Mode_Changed(object? sender, RoutedEventArgs e)
     {
-        var connectionString =
-            await new SqlServerConnectionDialog(TextOf(this.txtSource)).ShowDialog<string?>(this);
-        if (connectionString != null)
-        {
-            this.txtSource.Text = connectionString;
-        }
-    }
-
-    private async void Browse_Click(object? sender, RoutedEventArgs e)
-    {
-        try
-        {
-            FilePickerFileType[] types =
-            [
-                new("SQLite databases") { Patterns = ["*.db", "*.sqlite", "*.sqlite3"] },
-                new("All files") { Patterns = ["*"] }
-            ];
-
-            var file = this.rbtCreate.IsChecked == true
-                           ? await this.StorageProvider.SaveFilePickerAsync(
-                                 new FilePickerSaveOptions { DefaultExtension = "db", FileTypeChoices = types })
-                           : (await this.StorageProvider.OpenFilePickerAsync(
-                                  new FilePickerOpenOptions { FileTypeFilter = types })).FirstOrDefault();
-
-            if (file?.TryGetLocalPath() is { } path)
-            {
-                this.txtDestination.Text = path;
-            }
-        }
-        catch (Exception ex)
-        {
-            await MessageDialog.Show(this, "File not selected", ex.Message);
-        }
+        this.inpDestination.AllowsNewFile = this.rbtReplace.IsChecked != true;
     }
 
     private void Cancel_Click(object? sender, RoutedEventArgs e)
@@ -88,20 +54,20 @@ public partial class MainWindow : Window
 
     private async void Start_Click(object? sender, RoutedEventArgs e)
     {
-        var source = TextOf(this.txtSource);
-        var path = TextOf(this.txtDestination);
+        var source = new Database(this.inpSource.Type, this.inpSource.Location);
+        var destination = new Database(this.inpDestination.Type, this.inpDestination.Location);
         var isNew = this.rbtCreate.IsChecked == true;
 
         var (title, text) = ("Conversion failed", string.Empty);
         this.SetBusy(true);
         try
         {
-            if (await this.ConfirmAsync(path, isNew))
+            if (await this.ConfirmAsync(destination, isNew))
             {
                 var tables = isNew ? await this.SelectTablesAsync(source) : null;
                 if (!isNew || tables != null)
                 {
-                    var result = await this.ConvertAsync(source, path, isNew, tables);
+                    var result = await this.ConvertAsync(source, destination, isNew, tables);
                     (title, text) = ("Conversion finished", Describe(result));
                 }
             }
@@ -129,30 +95,31 @@ public partial class MainWindow : Window
         }
     }
 
-    private Task<bool> ConfirmAsync(string path, bool isNew)
+    private Task<bool> ConfirmAsync(Database destination, bool isNew)
     {
+        var name = destination.Type.GetDisplayName(destination.Location);
         if (!isNew)
         {
             return MessageDialog.Confirm(
                 this,
                 "Replace data",
-                $"All rows in the tables of {path} will be replaced by the rows of the source.\n\nStop the forum first, and make a backup if you still need the data.",
+                $"All rows in the tables of {name} will be replaced by the rows of the source.\n\nStop the forum first, and make a backup if you still need the data.",
                 "Replace data");
         }
 
-        return File.Exists(path)
-                   ? MessageDialog.Confirm(this, "Replace file", $"{path} already exists and will be replaced.", "Replace file")
+        return destination.Type.IsFile && File.Exists(destination.Location)
+                   ? MessageDialog.Confirm(this, "Replace file", $"{name} already exists and will be replaced.", "Replace file")
                    : Task.FromResult(true);
     }
 
-    private async Task<IReadOnlySet<(string Schema, string Name)>?> SelectTablesAsync(string source)
+    private async Task<IReadOnlySet<(string Schema, string Name)>?> SelectTablesAsync(Database source)
     {
         this.lblMessage.Text = "Reading the tables...";
         var token = this.cancellation!.Token;
         var tables = await Task.Run(
                          () =>
                          {
-                             using var database = new SqlServerDatabase(source);
+                             using var database = source.Type.OpenSource(source.Location);
                              return database.ReadDefinition(token).Tables;
                          },
                          token);
@@ -161,13 +128,14 @@ public partial class MainWindow : Window
     }
 
     private Task<ConversionResult> ConvertAsync(
-        string source,
-        string path,
+        Database source,
+        Database destination,
         bool isNew,
         IReadOnlySet<(string Schema, string Name)>? tables)
     {
         var token = this.cancellation!.Token;
-        var options = new ConversionOptions(isNew ? ConversionMode.CreateTables : ConversionMode.ReplaceData)
+        var mode = isNew ? ConversionMode.CreateTables : ConversionMode.ReplaceData;
+        var options = new ConversionOptions(mode)
         {
             TableFilter = tables == null ? null : (TableDefinition table) => tables.Contains((table.Schema, table.Name))
         };
@@ -175,8 +143,8 @@ public partial class MainWindow : Window
         return Task.Run(
             () =>
             {
-                using var from = new SqlServerDatabase(source);
-                using var to = isNew ? SqliteDatabase.Create(path) : SqliteDatabase.Open(path);
+                using var from = source.Type.OpenSource(source.Location);
+                using var to = destination.Type.OpenDestination(destination.Location, mode);
                 return DatabaseConverter.Convert(from, to, options, this.ShowProgress, token);
             },
             token);
@@ -229,5 +197,5 @@ public partial class MainWindow : Window
         this.pbrProgress.Value = 0;
     }
 
-    private static string TextOf(TextBox box) => box.Text?.Trim() ?? string.Empty;
+    private sealed record Database(DatabaseType Type, string Location);
 }

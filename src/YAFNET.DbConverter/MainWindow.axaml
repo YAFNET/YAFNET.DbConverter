@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:YAF.DbConverter.UI"
         x:Class="YAF.DbConverter.UI.MainWindow"
         Title="YAF.NET Database Converter"
         Width="760" SizeToContent="Height" CanResize="False"
@@ -7,33 +8,15 @@
   <StackPanel Margin="20" Spacing="14">
     <StackPanel x:Name="pnlInput" Spacing="14">
       <TextBlock Text="Source" FontWeight="SemiBold" />
-      <Grid ColumnDefinitions="150,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
-        <TextBlock Text="Database type:" VerticalAlignment="Center" />
-        <ComboBox x:Name="cboSourceType" Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="0">
-          <ComboBoxItem Content="SQL Server" />
-        </ComboBox>
-        <TextBlock Grid.Row="1" Text="Connection string:" VerticalAlignment="Center" />
-        <TextBox x:Name="txtSource" Grid.Row="1" Grid.Column="1" TextChanged="Input_Changed"
-                 PlaceholderText="Data Source=server;Initial Catalog=yafnet;Integrated Security=True" />
-        <Button x:Name="btnConnection" Grid.Row="1" Grid.Column="2" Content="Create..." Click="Connection_Click" />
-      </Grid>
+      <ui:DatabaseInput x:Name="inpSource" LocationChanged="Input_Changed" />
 
       <TextBlock Text="Destination" FontWeight="SemiBold" />
-      <Grid ColumnDefinitions="150,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
-        <TextBlock Text="Database type:" VerticalAlignment="Center" />
-        <ComboBox x:Name="cboDestinationType" Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="0">
-          <ComboBoxItem Content="SQLite" />
-        </ComboBox>
-        <StackPanel Grid.Row="1" Grid.Column="1">
-          <RadioButton x:Name="rbtReplace" GroupName="Mode" IsChecked="True"
-                       Content="Replace the data of an existing database (for forums)" />
-          <RadioButton x:Name="rbtCreate" GroupName="Mode" Content="Create a new database (for other programs)" />
-        </StackPanel>
-        <TextBlock Grid.Row="2" Text="Database file:" VerticalAlignment="Center" />
-        <TextBox x:Name="txtDestination" Grid.Row="2" Grid.Column="1" TextChanged="Input_Changed" />
-        <Button x:Name="btnBrowse" Grid.Row="2" Grid.Column="2" Content="Browse..." Click="Browse_Click"
-                HorizontalAlignment="Stretch" />
-      </Grid>
+      <ui:DatabaseInput x:Name="inpDestination" LocationChanged="Input_Changed" />
+      <StackPanel Margin="160,0,0,0">
+        <RadioButton x:Name="rbtReplace" GroupName="Mode" IsChecked="True" IsCheckedChanged="Mode_Changed"
+                     Content="Replace the data of existing tables (for forums)" />
+        <RadioButton x:Name="rbtCreate" GroupName="Mode" Content="Create new tables (for other programs)" />
+      </StackPanel>
     </StackPanel>
 
     <TextBlock x:Name="lblMessage" MinHeight="20" TextTrimming="CharacterEllipsis" />

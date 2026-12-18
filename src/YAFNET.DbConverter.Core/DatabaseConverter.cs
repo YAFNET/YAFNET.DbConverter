@@ -65,6 +65,11 @@ public static class DatabaseConverter
         var warnings = new List<string>();
 
         progress?.Invoke(new ConversionProgress("Reading the tables...", 0));
+        if (source.GetIdentity() == destination.GetIdentity())
+        {
+            throw new ConversionException("The source and the destination are the same database.");
+        }
+
         var sourceDefinition = source.ReadDefinition(cancellationToken);
         var tables = sourceDefinition.Tables.Where(table => options.TableFilter?.Invoke(table) ?? true).ToList();
         if (tables.Count == 0)
@@ -148,6 +153,13 @@ public static class DatabaseConverter
         CancellationToken cancellationToken)
     {
         var definition = destination.ReadDefinition(cancellationToken);
+        var duplicate = definition.Tables.CountBy(table => table.Name, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(count => count.Value > 1).Key;
+        if (duplicate != null)
+        {
+            throw new ConversionException($"The destination has several tables named {duplicate}.");
+        }
+
         CheckForumVersions(source, forum, destination, YafForum.Find(definition), cancellationToken);
 
         var plan = new List<TablePair>();

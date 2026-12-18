@@ -1,0 +1,33 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="YAF.DbConverter.UI.ConnectionDialog"
+        Width="600" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="20" Spacing="10">
+    <Grid ColumnDefinitions="120,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+      <TextBlock Text="Server:" VerticalAlignment="Center" />
+      <TextBox x:Name="txtServer" Grid.Column="1" TextChanged="Input_Changed" />
+      <Button x:Name="btnConnect" Grid.Column="2" Content="Connect" Click="Connect_Click" />
+      <TextBlock x:Name="lblPort" Grid.Row="1" Text="Port:" VerticalAlignment="Center" />
+      <TextBox x:Name="txtPort" Grid.Row="1" Grid.Column="1" TextChanged="Input_Changed" />
+    </Grid>
+    <CheckBox x:Name="cbxIntegrated" Margin="130,0,0,0" Content="Integrated security"
+              IsCheckedChanged="Input_Changed" />
+    <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+      <TextBlock Text="User:" VerticalAlignment="Center" />
+      <TextBox x:Name="txtUser" Grid.Column="1" />
+      <TextBlock Grid.Row="1" Text="Password:" VerticalAlignment="Center" />
+      <TextBox x:Name="txtPassword" Grid.Row="1" Grid.Column="1" PasswordChar="●" />
+    </Grid>
+    <CheckBox x:Name="cbxTrust" Margin="130,0,0,0"
+              Content="Trust server certificate (for self-signed certificates)" />
+    <Grid ColumnDefinitions="120,*" ColumnSpacing="10">
+      <TextBlock Text="Database:" VerticalAlignment="Center" />
+      <ComboBox x:Name="cboDatabase" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="Input_Changed" />
+    </Grid>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,4,0,0">
+      <Button Content="Cancel" IsCancel="True" Click="Cancel_Click" />
+      <Button x:Name="btnOk" Content="OK" Classes="accent" IsDefault="True" Click="Ok_Click" />
+    </StackPanel>
+  </StackPanel>
+</Window>

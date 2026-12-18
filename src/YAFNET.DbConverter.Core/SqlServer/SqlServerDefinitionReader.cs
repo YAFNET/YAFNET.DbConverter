@@ -3,9 +3,10 @@
 
 namespace YAF.DbConverter.SqlServer;
 
-using Microsoft.Data.SqlClient;
+using System.Data.Common;
 
 using YAF.DbConverter.Schema;
+using YAF.DbConverter.Sql;
 
 /// <summary>
 /// Reads the tables of a SQL Server database from its catalog views.
@@ -109,7 +110,7 @@ internal sealed class SqlServerDefinitionReader(SqlServerDatabase database, Canc
                     PrimaryKey = indexes[id].Where(index => index.IsPrimaryKey).Select(index => index.Column.Name)
                         .ToList(),
                     Indexes = indexes[id].Where(index => !index.IsPrimaryKey).GroupBy(index => index.Name).Select(
-                        group => SqlServerTypes.AddFilter(
+                        group => IndexFilter.Apply(
                             new IndexDefinition(
                                 group.Key,
                                 group.Select(index => index.Column).ToList(),
@@ -135,7 +136,7 @@ internal sealed class SqlServerDefinitionReader(SqlServerDatabase database, Canc
         };
     }
 
-    private static ColumnDefinition ReadColumn(SqlDataReader row)
+    private static ColumnDefinition ReadColumn(DbDataReader row)
     {
         var nativeType = row.GetString(2);
         var type = SqlServerTypes.GetColumnType(nativeType);
@@ -143,9 +144,10 @@ internal sealed class SqlServerDefinitionReader(SqlServerDatabase database, Canc
         return new ColumnDefinition(row.GetString(1), type)
         {
             NativeType = nativeType,
+            // Alias types such as sysname are reported with the type they are based on.
             Length = SqlServerTypes.GetLength(nativeType, row.GetInt16(3)),
             Precision = row.GetByte(4),
-            Scale = row.GetByte(5),
+            Scale = nativeType == "datetime" ? 3 : row.GetByte(5),
             IsNullable = row.GetBoolean(6),
             IsIdentity = row.GetBoolean(7),
             IsComputed = row.GetBoolean(8),
@@ -157,7 +159,7 @@ internal sealed class SqlServerDefinitionReader(SqlServerDatabase database, Canc
     /// <summary>
     /// Runs a query whose first column is the id of the table, and groups the rows by it.
     /// </summary>
-    private ILookup<int, T> ReadGroups<T>(string sql, Func<SqlDataReader, T> read) =>
+    private ILookup<int, T> ReadGroups<T>(string sql, Func<DbDataReader, T> read) =>
         database.Query(sql, row => (Id: row.GetInt32(0), Value: read(row)), cancellationToken)
             .ToLookup(row => row.Id, row => row.Value);
 }

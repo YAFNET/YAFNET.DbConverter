@@ -10,6 +10,11 @@ using YAF.DbConverter.Schema;
 /// </summary>
 public interface ISourceDatabase : IDisposable
 {
+    /// <summary>
+    /// Gets a text that is the same for all connections to this database, and different for any other database.
+    /// </summary>
+    string GetIdentity();
+
     DatabaseDefinition ReadDefinition(CancellationToken cancellationToken);
 
     /// <summary>
@@ -28,7 +33,7 @@ public interface ISourceDatabase : IDisposable
 public sealed record ColumnPair(ColumnDefinition Source, ColumnDefinition Destination);
 
 /// <summary>
-/// A database that can be written. Nothing is changed before <see cref="Commit"/> is called.
+/// A database that can be written. Without <see cref="Commit"/> all changes are undone.
 /// </summary>
 public interface IDestinationDatabase : ISourceDatabase
 {

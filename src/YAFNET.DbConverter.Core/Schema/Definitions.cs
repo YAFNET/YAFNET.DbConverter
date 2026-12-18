@@ -48,11 +48,15 @@ public sealed record ColumnDefinition(string Name, ColumnType Type)
     /// <summary>Gets the type as the database calls it.</summary>
     public string NativeType { get; init; } = string.Empty;
 
-    /// <summary>Gets the maximum number of characters or bytes, null if it is unlimited.</summary>
+    /// <summary>
+    /// Gets the maximum number of characters or bytes, null if it is unlimited. For integers it is the size in bytes,
+    /// where 1 means values from 0 to 255.
+    /// </summary>
     public int? Length { get; init; }
 
     public int Precision { get; init; }
 
+    /// <summary>Gets the number of digits after the decimal point, for dates those of the seconds.</summary>
     public int Scale { get; init; }
 
     public bool IsNullable { get; init; } = true;
@@ -114,7 +118,7 @@ public sealed record TableDefinition(string Schema, string Name, IReadOnlyList<C
     public long? LastIdentity { get; init; }
 
     /// <summary>Gets the name for messages.</summary>
-    public string DisplayName => this.Schema is "" or "dbo" ? this.Name : $"{this.Schema}.{this.Name}";
+    public string DisplayName => this.Schema is "" or "dbo" or "public" ? this.Name : $"{this.Schema}.{this.Name}";
 
     public ColumnDefinition? FindColumn(string name) =>
         this.Columns.FirstOrDefault(column => column.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
