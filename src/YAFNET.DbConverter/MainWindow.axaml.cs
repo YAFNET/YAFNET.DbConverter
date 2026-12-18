@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         this.InitializeComponent();
+        this.inpDestination.Types = DatabaseType.Destinations;
         this.inpDestination.Type = DatabaseType.Sqlite;
         this.Title = $"YAF.NET Database Converter {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
     }
@@ -39,7 +40,14 @@ public partial class MainWindow : Window
 
     private void Input_Changed(object? sender, EventArgs e)
     {
-        this.btnStart.IsEnabled = this.inpSource.Location.Length > 0 && this.inpDestination.Location.Length > 0;
+        this.btnStart.IsEnabled = this.inpSource.IsComplete && this.inpDestination.IsComplete;
+
+        var type = this.inpDestination.Type;
+        this.pnlMode.IsVisible = !type.IsBackup;
+        this.lblBackup.IsVisible = type.IsBackup;
+        this.lblBackup.Text = type.Server == null
+                                  ? "Run the script in an empty database. It creates all tables."
+                                  : "The server creates the backup. It can be restored on the same or a newer version of SQL Server.";
     }
 
     private void Mode_Changed(object? sender, RoutedEventArgs e)
@@ -54,9 +62,9 @@ public partial class MainWindow : Window
 
     private async void Start_Click(object? sender, RoutedEventArgs e)
     {
-        var source = new Database(this.inpSource.Type, this.inpSource.Location);
-        var destination = new Database(this.inpDestination.Type, this.inpDestination.Location);
-        var isNew = this.rbtCreate.IsChecked == true;
+        var source = new Database(this.inpSource.Type, this.inpSource.Location, null);
+        var destination = new Database(this.inpDestination.Type, this.inpDestination.Location, this.inpDestination.Server);
+        var isNew = destination.Type.IsBackup || this.rbtCreate.IsChecked == true;
 
         var (title, text) = ("Conversion failed", string.Empty);
         this.SetBusy(true);
@@ -144,7 +152,7 @@ public partial class MainWindow : Window
             () =>
             {
                 using var from = source.Type.OpenSource(source.Location);
-                using var to = destination.Type.OpenDestination(destination.Location, mode);
+                using var to = destination.Type.OpenDestination(destination.Location, mode, destination.Server);
                 return DatabaseConverter.Convert(from, to, options, this.ShowProgress, token);
             },
             token);
@@ -197,5 +205,5 @@ public partial class MainWindow : Window
         this.pbrProgress.Value = 0;
     }
 
-    private sealed record Database(DatabaseType Type, string Location);
+    private sealed record Database(DatabaseType Type, string Location, string? Server);
 }

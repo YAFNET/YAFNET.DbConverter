@@ -33,7 +33,17 @@ internal sealed partial class SqliteDefinitionReader(SqliteDatabase database, Ca
         var tables = objects.Where(item => item.Type == "table").Select(item => this.ReadTable(item.Name, item.Sql, sequences))
             .ToList();
 
-        return new DatabaseDefinition(tables.ConvertAll(table => table with { ForeignKeys = this.ReadForeignKeys(table, tables) }))
+        tables = tables.ConvertAll(table => table with { ForeignKeys = this.ReadForeignKeys(table, tables) });
+
+        if (YafForum.Find(new DatabaseDefinition(tables)) is { } forum)
+        {
+            var numbered = objects.Where(item => item.Sql.Contains("AUTOINCREMENT", StringComparison.OrdinalIgnoreCase))
+                .Select(item => item.Name).ToHashSet();
+            tables = tables.ConvertAll(
+                table => forum.Contains(table) ? SetForumTypes(table, numbered.Contains(table.Name)) : table);
+        }
+
+        return new DatabaseDefinition(tables)
         {
             OtherObjects = objects.Where(item => item.Type is "view" or "trigger")
                 .Select(item => $"{(item.Type == "view" ? "View" : "Trigger")} {item.Name}").ToList()
@@ -41,6 +51,29 @@ internal sealed partial class SqliteDefinitionReader(SqliteDatabase database, Ca
     }
 
     private static string QuoteText(string text) => $"'{text.Replace("'", "''")}'";
+
+    /// <summary>
+    /// SQLite has fewer types, so other databases would get different ones than YAF uses there.
+    /// </summary>
+    private static TableDefinition SetForumTypes(TableDefinition table, bool isNumbered)
+    {
+        return table with { Columns = table.Columns.Select(SetType).ToList() };
+
+        ColumnDefinition SetType(ColumnDefinition column) =>
+            column switch
+            {
+                { NativeType: SqliteTypes.ForumDate } => column with { Type = ColumnType.DateTime, Length = null },
+                { Type: ColumnType.Integer } when YafForum.IsBoolean(column.Name) => column with
+                {
+                    Type = ColumnType.Boolean,
+                    Default = column.Default is DefaultValue.Constant constant
+                                  ? new DefaultValue.Constant(Values.Convert(constant.Value, ColumnType.Boolean)!)
+                                  : column.Default
+                },
+                { Type: ColumnType.Integer } => column with { Length = 4, IsIdentity = column.IsIdentity && isNumbered },
+                _ => column
+            };
+    }
 
     private TableDefinition ReadTable(string name, string sql, Dictionary<string, long> sequences)
     {
@@ -144,7 +177,7 @@ internal sealed partial class SqliteDefinitionReader(SqliteDatabase database, Ca
             if (columns.TrueForAll(column => column.Name != null))
             {
                 var index = new IndexDefinition(
-                    origin == "u" ? "unique" : name,
+                    origin == "u" ? $"UC_{table}_{string.Join('_', columns.Select(column => column.Name))}" : name,
                     columns.ConvertAll(column => new IndexColumn(column.Name!, column.IsDescending)),
                     isUnique);
                 var filter = sql == null ? null : Where().Match(sql);

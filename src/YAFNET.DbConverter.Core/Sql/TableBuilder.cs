@@ -3,6 +3,8 @@
 
 namespace YAF.DbConverter.Sql;
 
+using System.Text.RegularExpressions;
+
 using YAF.DbConverter.Schema;
 
 /// <summary>
@@ -13,7 +15,7 @@ internal sealed record OptionalStatement(string Sql, string Description);
 /// <summary>
 /// Creates the SQL statements for the tables of another database.
 /// </summary>
-internal sealed class TableBuilder
+internal sealed partial class TableBuilder
 {
     private readonly static string[] DefaultSchemas = ["dbo", "public", string.Empty];
 
@@ -27,22 +29,24 @@ internal sealed class TableBuilder
 
     private readonly HashSet<(string Schema, string Table, string Column)> keyColumns;
 
-    private readonly bool datesAreUtc;
+    private readonly HashSet<string> duplicateIndexes;
 
     private readonly ICollection<string> warnings;
 
     public TableBuilder(
         SqlDialect dialect,
         IReadOnlyList<TableDefinition> tables,
-        bool datesAreUtc,
+        IReadOnlyList<ViewDefinition> views,
         ICollection<string> warnings)
     {
         this.dialect = dialect;
-        this.names = new UniqueNames(dialect.MaxNameLength);
-        this.datesAreUtc = datesAreUtc;
+        this.names = new UniqueNames(dialect);
         this.warnings = warnings;
         this.sources = tables.ToDictionary(table => (table.Schema, table.Name));
         this.keyColumns = tables.SelectMany(GetKeyColumns).ToHashSet();
+        this.duplicateIndexes = tables.SelectMany(table => table.Indexes)
+            .CountBy(index => index.Name, StringComparer.OrdinalIgnoreCase).Where(count => count.Value > 1)
+            .Select(count => count.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         this.ConvertTables(tables);
 
@@ -50,6 +54,7 @@ internal sealed class TableBuilder
         this.CreateStatements = tables.Select(this.CreateTable).ToList();
         this.IndexStatements = tables.SelectMany(this.CreateIndexes).ToList();
         this.ForeignKeyStatements = dialect.HasInlineForeignKeys ? [] : tables.SelectMany(this.AddForeignKeys).ToList();
+        this.ViewStatements = views.Select(this.CreateView).ToList();
     }
 
     /// <summary>
@@ -62,6 +67,8 @@ internal sealed class TableBuilder
     public IReadOnlyList<OptionalStatement> IndexStatements { get; }
 
     public IReadOnlyList<OptionalStatement> ForeignKeyStatements { get; }
+
+    public IReadOnlyList<OptionalStatement> ViewStatements { get; }
 
     private static IEnumerable<(string Schema, string Table, string Column)> GetKeyColumns(TableDefinition table)
     {
@@ -78,6 +85,9 @@ internal sealed class TableBuilder
             }
         }
     }
+
+    [GeneratedRegex(@"\[([^\]]+)\]")]
+    private static partial Regex QuotedName();
 
     private static string GetAction(string operation, ForeignKeyAction action) =>
         action switch
@@ -175,7 +185,7 @@ internal sealed class TableBuilder
         }
 
         if (from.Default is not DefaultValue.Unsupported
-            && this.dialect.GetDefault(from.Default, from, this.datesAreUtc) is { } value)
+            && this.dialect.GetDefault(from.Default, from) is { } value)
         {
             return $"{sql} DEFAULT {value}";
         }
@@ -238,8 +248,9 @@ internal sealed class TableBuilder
 
     private string CreateIndex(IndexDefinition index, TableDefinition table)
     {
-        // Indexes of different tables often have the same name.
-        var name = this.names.Create($"{table.Name}_{index.Name}");
+        // YAF looks for its indexes by name when it is updated. Those of different tables often have the same name.
+        var name = this.names.Create(
+            this.duplicateIndexes.Contains(index.Name) ? $"{table.Name}_{index.Name}" : index.Name);
         var columns = index.Columns.Select(
             column => this.dialect.GetIndexColumn(column, table.FindColumn(column.Name)!.NativeType));
         var sql = $"CREATE {(index.IsUnique ? "UNIQUE " : string.Empty)}INDEX {this.dialect.Quote(name)}"
@@ -248,5 +259,17 @@ internal sealed class TableBuilder
         return index.NotNullColumns.Count > 0
                    ? $"{sql} WHERE {string.Join(" AND ", index.NotNullColumns.Select(column => $"{this.dialect.Quote(column)} IS NOT NULL"))}"
                    : sql;
+    }
+
+    private OptionalStatement CreateView(ViewDefinition view)
+    {
+        var sql = QuotedName().Replace(
+            view.Sql,
+            match => this.dialect.Quote(
+                this.sources.TryGetValue((view.Schema, match.Groups[1].Value), out var table)
+                    ? this.targets[table].Name
+                    : match.Groups[1].Value));
+
+        return new OptionalStatement($"CREATE VIEW {this.dialect.Quote(view.Name)} AS\n{sql}", $"view {view.Name}");
     }
 }

@@ -80,7 +80,7 @@ public sealed class TestDatabase : IDisposable
             Server.SqlServer => new SqlConnection($"{location};Pooling=False"),
             Server.PostgreSql => new NpgsqlConnection($"{location};Pooling=False"),
             Server.Sqlite => new SqliteConnection($"Data Source={location};Pooling=False"),
-            _ => new MySqlConnection($"{location};Pooling=False")
+            _ => new MySqlConnection($"{location};Pooling=False;Allow User Variables=True")
         };
         connection.Open();
         return connection;
@@ -106,6 +106,20 @@ public sealed class TestDatabase : IDisposable
     public void Execute(string sql)
     {
         Execute(this.server, this.Location, sql);
+    }
+
+    /// <summary>
+    /// Runs a script like the program of the server does. The one of MySQL sends each statement on its own.
+    /// </summary>
+    public void ExecuteScript(string sql)
+    {
+        using var connection = Connect(this.server, this.Location);
+        using var command = connection.CreateCommand();
+        foreach (var part in this.server is Server.MySql or Server.MariaDb ? sql.Trim().Split(";\n\n") : [sql])
+        {
+            command.CommandText = part;
+            command.ExecuteNonQuery();
+        }
     }
 
     /// <summary>

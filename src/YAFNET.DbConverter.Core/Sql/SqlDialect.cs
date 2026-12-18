@@ -10,6 +10,12 @@ using YAF.DbConverter.Schema;
 /// </summary>
 internal abstract class SqlDialect
 {
+    /// <summary>
+    /// Gets or sets a value indicating whether the database is a YAF forum. Its dates are UTC, and new tables get the
+    /// types that YAF uses itself.
+    /// </summary>
+    public bool IsForum { get; set; }
+
     /// <summary>Gets the maximum length of names.</summary>
     public abstract int MaxNameLength { get; }
 
@@ -25,6 +31,14 @@ internal abstract class SqlDialect
     /// Gets a value indicating whether <see cref="GetIdentityDefinition"/> already declares the primary key.
     /// </summary>
     public virtual bool IsIdentityPrimaryKey => false;
+
+    /// <summary>Gets a value indicating whether texts can contain the character with the code 0.</summary>
+    public virtual bool AllowsNullCharacter => true;
+
+    /// <summary>
+    /// Gets the length of a name as the database counts it.
+    /// </summary>
+    public virtual int GetNameLength(string name) => name.Length;
 
     public abstract string Quote(string name);
 
@@ -55,7 +69,7 @@ internal abstract class SqlDialect
     /// <summary>
     /// Gets a default value as SQL expression, null if it is not possible.
     /// </summary>
-    public abstract string? GetDefault(DefaultValue value, ColumnDefinition column, bool datesAreUtc);
+    public abstract string? GetDefault(DefaultValue value, ColumnDefinition column);
 
     /// <summary>
     /// Gets a column of an index.

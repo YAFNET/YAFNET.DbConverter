@@ -88,7 +88,7 @@ public sealed class SqlServerDatabase : SqlDatabase
         base.Commit();
 
         // An error here would also undo the new tables, if they were not committed.
-        this.CreateIndexesAndForeignKeys();
+        this.FinishTables();
     }
 
     private protected override void OnOpened()

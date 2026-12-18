@@ -4,8 +4,6 @@
 namespace YAF.DbConverter.MySql;
 
 using System.Data.Common;
-using System.Globalization;
-using System.Text;
 
 using MySqlConnector;
 
@@ -17,7 +15,7 @@ using YAF.DbConverter.Sql;
 /// </summary>
 public sealed class MySqlDatabase : SqlDatabase
 {
-    private const int MaxStatementLength = 1024 * 1024;
+    private readonly MySqlDialect dialect = new();
 
     private readonly List<string> createdTables = [];
 
@@ -38,7 +36,7 @@ public sealed class MySqlDatabase : SqlDatabase
     {
     }
 
-    private protected override SqlDialect Dialect { get; } = new MySqlDialect();
+    private protected override SqlDialect Dialect => this.dialect;
 
     public override string GetIdentity() =>
         this.QueryValue<string>("SELECT CONCAT(@@hostname, '/', @@port, '/', @@datadir, '/', DATABASE())");
@@ -83,7 +81,7 @@ public sealed class MySqlDatabase : SqlDatabase
     {
         // For new tables the server checks the rows when it creates the foreign keys.
         this.Execute("SET SESSION foreign_key_checks = 1");
-        this.CreateIndexesAndForeignKeys();
+        this.FinishTables();
         this.CheckForeignKeys();
         base.Commit();
 
@@ -177,92 +175,25 @@ public sealed class MySqlDatabase : SqlDatabase
         IReadOnlyList<ColumnDefinition> columns,
         IEnumerable<object?[]> rows)
     {
-        var start =
-            $"INSERT INTO {this.QuoteTable(table)} ({this.Dialect.QuoteList(columns.Select(column => column.Name))}) VALUES ";
-        var sql = new StringBuilder(start);
-        foreach (var row in rows)
-        {
-            sql.Append(sql.Length == start.Length ? '(' : ",(");
-            for (var i = 0; i < row.Length; i++)
-            {
-                if (i > 0)
-                {
-                    sql.Append(',');
-                }
-
-                AppendValue(sql, row[i]);
-            }
-
-            sql.Append(')');
-            if (sql.Length >= MaxStatementLength)
-            {
-                Write();
-            }
-        }
-
-        if (sql.Length > start.Length)
-        {
-            Write();
-        }
-
-        void Write()
+        foreach (var sql in this.dialect.CreateInserts(this.QuoteTable(table), columns, rows))
         {
             try
             {
-                this.Execute(sql.ToString());
+                this.Execute(sql);
             }
             catch (MySqlException ex)
             {
                 throw new ConversionException($"The rows of table {table.Name} can't be written: {ex.Message}", ex);
             }
-
-            sql.Clear().Append(start);
         }
     }
 
     private protected override void SetLastIdentity(TableDefinition table, ColumnDefinition column, long lastIdentity)
     {
-        // A value that is too low is corrected by the server.
         this.numberings.Add(
             new OptionalStatement(
-                $"ALTER TABLE {this.QuoteTable(table)} AUTO_INCREMENT = {Math.Max(0, lastIdentity) + 1}",
+                this.dialect.GetNumbering(table.Name, column.Name, Math.Max(0, lastIdentity) + 1),
                 $"numbering of {table.Name}"));
-    }
-
-    private static void AppendValue(StringBuilder sql, object? value)
-    {
-        switch (value)
-        {
-            case null:
-                sql.Append("NULL");
-                break;
-            case byte[] bytes:
-                sql.Append("x'").Append(Convert.ToHexString(bytes)).Append('\'');
-                break;
-            case double number:
-                sql.Append(number.ToString("E16", CultureInfo.InvariantCulture));
-                break;
-            case bool or byte or short or int or long or decimal:
-                sql.Append(Values.ToText(value));
-                break;
-            case DateTimeOffset date:
-                sql.Append('\'').Append(Values.ToText(date)).Append('\'');
-                break;
-            default:
-                sql.Append('\'');
-                foreach (var c in Values.ToText(value))
-                {
-                    _ = c switch
-                    {
-                        '\\' or '\'' => sql.Append('\\').Append(c),
-                        '\0' => sql.Append("\\0"),
-                        _ => sql.Append(c)
-                    };
-                }
-
-                sql.Append('\'');
-                break;
-        }
     }
 
     /// <summary>

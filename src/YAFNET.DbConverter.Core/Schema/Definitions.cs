@@ -124,6 +124,12 @@ public sealed record TableDefinition(string Schema, string Name, IReadOnlyList<C
         this.Columns.FirstOrDefault(column => column.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 }
 
+/// <summary>
+/// A view. Its tables belong to the given schema.
+/// </summary>
+/// <param name="Sql">The query, with the names of tables and columns in square brackets.</param>
+public sealed record ViewDefinition(string Schema, string Name, string Sql);
+
 public sealed record DatabaseDefinition(IReadOnlyList<TableDefinition> Tables)
 {
     /// <summary>Gets the objects other than tables, such as "View Orders", that can't be converted.</summary>

@@ -21,7 +21,7 @@
     </Grid>
     <CheckBox x:Name="cbxTrust" Margin="130,0,0,0"
               Content="Trust server certificate (for self-signed certificates)" />
-    <Grid ColumnDefinitions="120,*" ColumnSpacing="10">
+    <Grid x:Name="pnlDatabase" ColumnDefinitions="120,*" ColumnSpacing="10">
       <TextBlock Text="Database:" VerticalAlignment="Center" />
       <ComboBox x:Name="cboDatabase" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="Input_Changed" />
     </Grid>

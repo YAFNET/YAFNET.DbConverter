@@ -88,14 +88,18 @@ public static class DatabaseConverter
         if (plan == null)
         {
             progress?.Invoke(new ConversionProgress("Creating the tables...", 0));
-            var created = destination.CreateTables(tables);
+            var views = forum?.GetViews(tables) ?? [];
+            var created = destination.CreateTables(tables, views);
             plan = tables.Zip(created, (from, to) => new TablePair(from, to, PairColumns(from, to))).ToList();
-            warnings.AddRange(sourceDefinition.OtherObjects.Select(name => $"{name} was not converted"));
+            warnings.AddRange(
+                sourceDefinition.OtherObjects
+                    .Except(views.Select(view => $"View {view.Name}"), StringComparer.OrdinalIgnoreCase)
+                    .Select(name => $"{name} was not converted"));
         }
         else
         {
             progress?.Invoke(new ConversionProgress("Deleting the existing rows...", 0));
-            destination.ClearTables(plan.Select(pair => pair.Destination).ToList());
+            ((IExistingDatabase)destination).ClearTables(plan.Select(pair => pair.Destination).ToList());
         }
 
         var rows = CopyRows(source, destination, plan, progress, cancellationToken);
@@ -146,12 +150,17 @@ public static class DatabaseConverter
 
     private static List<TablePair> PlanReplacement(
         ISourceDatabase source,
-        IDestinationDatabase destination,
+        IDestinationDatabase database,
         YafForum? forum,
         List<TableDefinition> tables,
         List<string> warnings,
         CancellationToken cancellationToken)
     {
+        if (database is not IExistingDatabase destination)
+        {
+            throw new ConversionException("A backup file always gets new tables.");
+        }
+
         var definition = destination.ReadDefinition(cancellationToken);
         var duplicate = definition.Tables.CountBy(table => table.Name, StringComparer.OrdinalIgnoreCase)
             .FirstOrDefault(count => count.Value > 1).Key;

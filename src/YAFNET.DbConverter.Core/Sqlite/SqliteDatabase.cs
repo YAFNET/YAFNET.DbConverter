@@ -19,9 +19,6 @@ public sealed class SqliteDatabase : SqlDatabase
 
     private readonly string path;
 
-    /// <summary>
-    /// A new database is written to this file first, so that a failure does not destroy an existing one.
-    /// </summary>
     private readonly string? temporaryPath;
 
     private readonly List<string> triggers = [];
@@ -53,27 +50,22 @@ public sealed class SqliteDatabase : SqlDatabase
     /// </summary>
     public static SqliteDatabase Create(string path)
     {
-        var fullPath = Path.GetFullPath(path);
-        if (!Directory.Exists(Path.GetDirectoryName(fullPath)))
-        {
-            throw new ConversionException($"The folder of {path} does not exist.");
-        }
-
-        var temporaryPath = $"{fullPath}.converting";
+        var fullPath = FilePaths.GetNewFile(path);
+        var temporaryPath = FilePaths.GetTemporaryFile(fullPath);
         File.Delete(temporaryPath);
         return new SqliteDatabase(fullPath, temporaryPath, SqliteOpenMode.ReadWriteCreate);
     }
 
-    public override string GetIdentity() => OperatingSystem.IsWindows() ? this.path.ToUpperInvariant() : this.path;
+    public override string GetIdentity() => FilePaths.GetIdentity(this.path);
 
     public override DatabaseDefinition ReadDefinition(CancellationToken cancellationToken) =>
         new SqliteDefinitionReader(this, cancellationToken).Read();
 
-    public override void Begin(bool datesAreUtc, ICollection<string> warnings)
+    public override void Begin(bool isForum, ICollection<string> warnings)
     {
         try
         {
-            base.Begin(datesAreUtc, warnings);
+            base.Begin(isForum, warnings);
         }
         catch (SqliteException ex) when (ex.SqliteErrorCode == DatabaseIsBusy)
         {
@@ -108,7 +100,7 @@ public sealed class SqliteDatabase : SqlDatabase
 
     public override void Commit()
     {
-        this.CreateIndexesAndForeignKeys();
+        this.FinishTables();
         foreach (var trigger in this.triggers)
         {
             this.Execute(trigger);
@@ -159,7 +151,7 @@ public sealed class SqliteDatabase : SqlDatabase
     }
 
     private protected override object? ConvertValue(object? value, ColumnPair columns, ref bool isRounded) =>
-        SqliteValues.Convert(value, columns.Source.Type, this.DatesAreUtc, ref isRounded);
+        SqliteValues.Convert(value, columns.Source.Type, this.Dialect.IsForum, ref isRounded);
 
     private protected override void AddRounded(TableDefinition table, ColumnPair columns)
     {

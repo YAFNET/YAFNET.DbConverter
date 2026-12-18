@@ -50,11 +50,108 @@ public class ForumTests
             result = Convert(first, middle, second, destination);
         }
 
+        Compare(source, second, destination, GetTolerance(first, second), result);
+    }
+
+    /// <summary>
+    /// Creates a forum in an empty database, from a script if there is one for this server.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Directions))]
+    public void All_values_of_a_new_forum_are_kept(Server first, Server second)
+    {
+        var source = GetLocation("YAF_TEST_SOURCE");
+        var middle = GetLocation($"YAF_TEST_{first.ToString().ToUpperInvariant()}");
+        using var destination = new TestDatabase(second);
+        Convert(Server.SqlServer, source, first, middle);
+
+        var script = second switch
+        {
+            Server.PostgreSql => DatabaseType.PostgreSqlScript,
+            Server.MySql or Server.MariaDb => DatabaseType.MySqlScript,
+            _ => null
+        };
+        var path = Path.Combine(Path.GetTempPath(), $"converter_{Guid.NewGuid():N}.sql");
+        try
+        {
+            ConversionResult result;
+            using (var from = TestDatabase.GetDatabaseType(first).OpenSource(middle))
+            using (var to = (script ?? destination.Type).OpenDestination(script == null ? destination.Location : path, ConversionMode.CreateTables))
+            {
+                result = DatabaseConverter.Convert(
+                    from,
+                    to,
+                    new ConversionOptions(ConversionMode.CreateTables),
+                    cancellationToken: TestContext.Current.CancellationToken);
+            }
+
+            if (script != null)
+            {
+                destination.ExecuteScript(File.ReadAllText(path));
+            }
+
+            Assert.All(result.Warnings, warning => Assert.Contains("Dates were rounded", warning));
+            Compare(source, second, destination.Location, GetTolerance(first, Server.SqlServer), result);
+            CompareViews(source, second, destination.Location);
+            CompareTables(destination.Type, GetLocation($"YAF_TEST_{second.ToString().ToUpperInvariant()}"), destination.Location);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static TimeSpan GetTolerance(params Server[] servers) =>
         // YAF uses the type datetime without fractions of a second on MySQL, and SQL Server has steps of 1/300 second.
-        var tolerance = new[] { first, second }.Any(server => server is Server.MySql or Server.MariaDb)
-                            ? TimeSpan.FromSeconds(1)
-                            : TimeSpan.FromMilliseconds(5);
-        Compare(source, second, destination, tolerance, result);
+        servers.Any(server => server is Server.MySql or Server.MariaDb)
+            ? TimeSpan.FromSeconds(1)
+            : TimeSpan.FromMilliseconds(5);
+
+    /// <summary>
+    /// Compares the tables with those that YAF created itself. Only the length of some texts can be different.
+    /// </summary>
+    private static void CompareTables(DatabaseType type, string expected, string actual)
+    {
+        Assert.Equal(Describe(expected), Describe(actual));
+
+        List<string> Describe(string location)
+        {
+            using var database = type.OpenSource(location);
+            var definition = database.ReadDefinition(TestContext.Current.CancellationToken);
+            var columns = from table in definition.Tables
+                          from column in table.Columns
+                          select $"{table.Name}.{column.Name} {column.Type} {column.IsIdentity} {column.Default} {table.PrimaryKey.Contains(column.Name)}";
+            var keys = from table in definition.Tables
+                       from key in table.ForeignKeys
+                       select $"{table.Name} {key.Name} {key.OnDelete}";
+
+            return columns.Concat(keys).Concat(definition.OtherObjects).Order(StringComparer.Ordinal).ToList();
+        }
+    }
+
+    /// <summary>
+    /// Compares the rights of all users.
+    /// </summary>
+    private static void CompareViews(string source, Server server, string destination)
+    {
+        const string Columns =
+            "\"UserID\", \"ForumID\", \"IsAdmin\", \"IsForumModerator\", \"IsModerator\", \"ReadAccess\", \"PostAccess\", \"ModeratorAccess\", \"DeleteAccess\"";
+
+        using var expected = TestDatabase.Connect(Server.SqlServer, source);
+        using var actual = TestDatabase.Connect(server, destination);
+        var rows = Read(expected, Server.SqlServer);
+
+        Assert.NotEmpty(rows);
+        Assert.Equal(rows, Read(actual, server));
+
+        static List<string> Read(DbConnection connection, Server server)
+        {
+            var sql = $"SELECT {Columns} FROM \"yaf_vaccess\" ORDER BY \"UserID\", \"ForumID\"";
+            return Query(
+                connection,
+                server is Server.MySql or Server.MariaDb ? sql.Replace('"', '`') : sql,
+                row => string.Join('|', Enumerable.Range(0, row.FieldCount).Select(i => Format(row, i, string.Empty))));
+        }
     }
 
     private static string GetLocation(string variable)

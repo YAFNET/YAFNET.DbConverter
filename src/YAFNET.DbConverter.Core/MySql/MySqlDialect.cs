@@ -3,10 +3,13 @@
 
 namespace YAF.DbConverter.MySql;
 
+using System.Globalization;
+using System.Text;
+
 using YAF.DbConverter.Schema;
 using YAF.DbConverter.Sql;
 
-internal sealed class MySqlDialect : SqlDialect
+internal sealed class MySqlDialect : ScriptDialect
 {
     /// <summary>
     /// The length of text columns that can be in an index completely, 3072 bytes.
@@ -14,6 +17,11 @@ internal sealed class MySqlDialect : SqlDialect
     private const int MaxKeyLength = 768;
 
     private const int ShortTextLength = 255;
+
+    /// <summary>
+    /// The default setting of MariaDB, the one of MySQL is higher.
+    /// </summary>
+    private const int UsualMaxPacket = 16 * 1024 * 1024;
 
     public override int MaxNameLength => 64;
 
@@ -35,7 +43,7 @@ internal sealed class MySqlDialect : SqlDialect
                 $"decimal({column.Precision},{column.Scale})",
             ColumnType.Decimal => "decimal(65,10)",
             ColumnType.Double => "double",
-            ColumnType.String => GetTextType(column, isKey),
+            ColumnType.String => this.GetTextType(column, isKey),
             ColumnType.Binary when isKey => "varbinary(767)",
             ColumnType.Binary => "longblob",
             ColumnType.DateTime => "datetime(6)",
@@ -54,7 +62,7 @@ internal sealed class MySqlDialect : SqlDialect
 
     public override string GetIdentityDefinition(string nativeType) => $"{nativeType} NOT NULL AUTO_INCREMENT";
 
-    public override string? GetDefault(DefaultValue value, ColumnDefinition column, bool datesAreUtc) =>
+    public override string? GetDefault(DefaultValue value, ColumnDefinition column) =>
         value switch
         {
             DefaultValue.Now => "CURRENT_TIMESTAMP(6)",
@@ -81,11 +89,72 @@ internal sealed class MySqlDialect : SqlDialect
         return index with { NotNullColumns = [], IsUnique = index.IsUnique && hasSameMeaning && !hasLongColumn };
     }
 
+    public override void AppendLiteral(StringBuilder sql, object? value)
+    {
+        switch (value)
+        {
+            case null:
+                sql.Append("NULL");
+                break;
+            case byte[] bytes:
+                sql.Append("x'").Append(Convert.ToHexString(bytes)).Append('\'');
+                break;
+            case double number:
+                sql.Append(number.ToString("E16", CultureInfo.InvariantCulture));
+                break;
+            case bool or byte or short or int or long or decimal:
+                sql.Append(Values.ToText(value));
+                break;
+            default:
+                sql.Append('\'');
+                foreach (var c in Values.ToText(value))
+                {
+                    // The last one ends a file for some programs on Windows.
+                    _ = c switch
+                    {
+                        '\\' or '\'' => sql.Append('\\').Append(c),
+                        '\0' => sql.Append("\\0"),
+                        '\n' => sql.Append("\\n"),
+                        '\r' => sql.Append("\\r"),
+                        '\x1a' => sql.Append("\\Z"),
+                        _ => sql.Append(c)
+                    };
+                }
+
+                sql.Append('\'');
+                break;
+        }
+    }
+
+    /// <summary>
+    /// A value that is too low is corrected by the server.
+    /// </summary>
+    public override string GetNumbering(string table, string column, long next) =>
+        $"ALTER TABLE {this.Quote(table)} AUTO_INCREMENT = {next}";
+
+    public override string GetScriptStart(string fileName) =>
+        $"""
+         -- Run this script in a new, empty database:
+         -- mysql --default-character-set=utf8mb4 --max-allowed-packet=1G -u root -p yafnet < "{fileName}"
+
+         SET NAMES utf8mb4;
+         SET @old_sql_mode = @@sql_mode, @old_foreign_key_checks = @@foreign_key_checks;
+         SET sql_mode = 'STRICT_ALL_TABLES,NO_AUTO_VALUE_ON_ZERO,NO_ENGINE_SUBSTITUTION', foreign_key_checks = 0;
+         """;
+
+    public override string GetScriptEnd() =>
+        "SET sql_mode = @old_sql_mode, foreign_key_checks = @old_foreign_key_checks;";
+
+    public override string? GetLengthWarning(long longestStatement) =>
+        longestStatement > UsualMaxPacket
+            ? $"The script contains large files. The setting max_allowed_packet of the server must be at least {(longestStatement / 1024 / 1024) + 1} MB"
+            : null;
+
     private static bool IsLong(string nativeType) => nativeType.StartsWith("long", StringComparison.Ordinal);
 
-    private static string GetTextType(ColumnDefinition column, bool isKey)
+    private string GetTextType(ColumnDefinition column, bool isKey)
     {
-        var collation = column.IgnoresCase ? "utf8mb4_unicode_ci" : "utf8mb4_bin";
+        var collation = column.IgnoresCase || this.IsForum ? "utf8mb4_unicode_ci" : "utf8mb4_bin";
 
         // Longer columns would soon exceed the maximum size of a row, 65535 bytes.
         var maxLength = isKey ? MaxKeyLength : ShortTextLength;

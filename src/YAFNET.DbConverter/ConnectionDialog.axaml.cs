@@ -20,11 +20,12 @@ public partial class ConnectionDialog : Window
     {
     }
 
-    public ConnectionDialog(DatabaseType type, string connectionString)
+    public ConnectionDialog(DatabaseType type, string connectionString, bool needsDatabase = true)
     {
         this.InitializeComponent();
         this.type = type;
         this.Title = $"{type.Name} connection";
+        this.pnlDatabase.IsVisible = this.btnConnect.IsVisible = needsDatabase;
 
         // For SQL Server the port is a part of the server name.
         var isSqlServer = type == DatabaseType.SqlServer;
@@ -57,7 +58,7 @@ public partial class ConnectionDialog : Window
         this.btnConnect.IsEnabled = hasPort && !string.IsNullOrWhiteSpace(this.txtServer.Text);
         this.txtUser.IsEnabled = this.txtPassword.IsEnabled = this.cbxIntegrated.IsChecked != true;
         this.cboDatabase.IsEnabled = this.cboDatabase.ItemCount > 0;
-        this.btnOk.IsEnabled = this.btnConnect.IsEnabled && this.cboDatabase.SelectedItem != null;
+        this.btnOk.IsEnabled = this.btnConnect.IsEnabled && (!this.pnlDatabase.IsVisible || this.cboDatabase.SelectedItem != null);
     }
 
     private async void Connect_Click(object? sender, RoutedEventArgs e)
@@ -95,7 +96,7 @@ public partial class ConnectionDialog : Window
     private void Ok_Click(object? sender, RoutedEventArgs e)
     {
         this.Close(
-            this.type.CreateConnectionString(this.GetConnection() with { Database = (string)this.cboDatabase.SelectedItem! }));
+            this.type.CreateConnectionString(this.GetConnection() with { Database = (string?)this.cboDatabase.SelectedItem }));
     }
 
     private void Cancel_Click(object? sender, RoutedEventArgs e)

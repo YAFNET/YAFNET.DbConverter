@@ -37,7 +37,9 @@ public sealed record ServerConnection(string Server, string User, string Passwor
 /// </summary>
 public sealed class DatabaseType
 {
-    private readonly Func<string, SqlDatabase> open;
+    private readonly Func<string, SqlDatabase>? open;
+
+    private readonly Func<string, string?, IDestinationDatabase>? createBackup;
 
     private readonly Func<string, ServerConnection>? parse;
 
@@ -59,6 +61,17 @@ public sealed class DatabaseType
         this.parse = parse;
         this.format = format;
         this.databasesSql = databasesSql;
+    }
+
+    /// <summary>
+    /// Creates a type of backup file.
+    /// </summary>
+    private DatabaseType(string name, string extension, Func<string, string?, IDestinationDatabase> createBackup)
+    {
+        this.Name = name;
+        this.Example = $"yafnet{extension}";
+        this.FileExtensions = [extension];
+        this.createBackup = createBackup;
     }
 
     public static DatabaseType SqlServer { get; } = new(
@@ -85,9 +98,32 @@ public sealed class DatabaseType
         FormatMySql,
         "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME NOT IN ('information_schema', 'mysql', 'performance_schema', 'sys') ORDER BY SCHEMA_NAME") { DefaultPort = 3306 };
 
-    public static DatabaseType Sqlite { get; } = new("SQLite", "yafnet.db", SqliteDatabase.Open);
+    public static DatabaseType Sqlite { get; } = new("SQLite", "yafnet.db", SqliteDatabase.Open)
+    {
+        FileExtensions = [".db", ".sqlite", ".sqlite3"]
+    };
 
-    public static IReadOnlyList<DatabaseType> All { get; } = [SqlServer, PostgreSql, MySql, Sqlite];
+    public static DatabaseType SqlServerBackup { get; } = new(
+        "SQL Server backup file",
+        ".bak",
+        (path, server) => new SqlServerBackup(
+            server ?? throw new ConversionException("The connection string of a SQL Server is missing."),
+            path)) { Server = SqlServer };
+
+    public static DatabaseType PostgreSqlScript { get; } = new(
+        "PostgreSQL script",
+        ".sql",
+        (path, _) => new SqlScript(new PostgreSqlDialect(), path));
+
+    public static DatabaseType MySqlScript { get; } = new(
+        "MySQL / MariaDB script",
+        ".sql",
+        (path, _) => new SqlScript(new MySqlDialect(), path));
+
+    public static IReadOnlyList<DatabaseType> Sources { get; } = [SqlServer, PostgreSql, MySql, Sqlite];
+
+    public static IReadOnlyList<DatabaseType> Destinations { get; } =
+        [.. Sources, SqlServerBackup, PostgreSqlScript, MySqlScript];
 
     public string Name { get; }
 
@@ -96,6 +132,15 @@ public sealed class DatabaseType
 
     /// <summary>Gets a value indicating whether the database is a file instead of a connection string.</summary>
     public bool IsFile => this.parse == null;
+
+    /// <summary>Gets a value indicating whether this is a file that has to be restored, which always gets new tables.</summary>
+    public bool IsBackup => this.createBackup != null;
+
+    /// <summary>Gets the type of the server that is needed to create the backup, null if there is none.</summary>
+    public DatabaseType? Server { get; private init; }
+
+    /// <summary>Gets the extensions of the files, the usual one first.</summary>
+    public IReadOnlyList<string> FileExtensions { get; private init; } = [];
 
     /// <summary>Gets the usual port, null if there is none to enter.</summary>
     public uint? DefaultPort { get; private init; }
@@ -122,8 +167,11 @@ public sealed class DatabaseType
     /// </summary>
     /// <param name="location">The connection string or file.</param>
     /// <param name="mode">A file is created for new tables. On a server the database must already exist.</param>
-    public IDestinationDatabase OpenDestination(string location, ConversionMode mode) =>
-        this.IsFile && mode == ConversionMode.CreateTables ? SqliteDatabase.Create(location) : this.Open(location);
+    /// <param name="server">The connection string if <see cref="Server"/> is needed.</param>
+    public IDestinationDatabase OpenDestination(string location, ConversionMode mode, string? server = null) =>
+        this.createBackup != null ? CheckConnectionString(() => this.createBackup(location, server))
+        : this.IsFile && mode == ConversionMode.CreateTables ? SqliteDatabase.Create(location)
+        : this.Open(location);
 
     /// <summary>
     /// Reads the names of the databases of a server.
@@ -224,11 +272,13 @@ public sealed class DatabaseType
             Database = connection.Database ?? string.Empty
         }.ConnectionString;
 
-    private SqlDatabase Open(string location)
+    private SqlDatabase Open(string location) => CheckConnectionString(() => this.open!(location));
+
+    private static T CheckConnectionString<T>(Func<T> open)
     {
         try
         {
-            return this.open(location);
+            return open();
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException or KeyNotFoundException)
         {

@@ -10,6 +10,9 @@ using YAF.DbConverter.Schema;
 /// </summary>
 internal static class SqliteTypes
 {
+    /// <summary>The type that YAF uses for dates, and for nothing else.</summary>
+    public const string ForumDate = "VARCHAR(8000)";
+
     public static string GetNativeType(ColumnDefinition column) =>
         column.Type switch
         {

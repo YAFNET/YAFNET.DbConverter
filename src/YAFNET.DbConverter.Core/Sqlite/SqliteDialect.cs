@@ -23,9 +23,10 @@ internal sealed class SqliteDialect : SqlDialect
         name.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase) ? $"_{name}" : name;
 
     public override string GetNativeType(ColumnDefinition column, bool isKey) =>
-        column is { IgnoresCase: true, Type: ColumnType.String }
+        this.IsForum ? GetForumType(column)
+        : column is { IgnoresCase: true, Type: ColumnType.String }
             ? $"{SqliteTypes.GetNativeType(column)} COLLATE NOCASE"
-            : SqliteTypes.GetNativeType(column);
+        : SqliteTypes.GetNativeType(column);
 
     /// <summary>
     /// SQLite can only number the rows of a table if the column is the whole primary key.
@@ -35,6 +36,15 @@ internal sealed class SqliteDialect : SqlDialect
 
     public override string GetIdentityDefinition(string nativeType) => "INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL";
 
-    public override string? GetDefault(DefaultValue value, ColumnDefinition column, bool datesAreUtc) =>
-        SqliteValues.GetDefault(value, column.Type, datesAreUtc);
+    public override string? GetDefault(DefaultValue value, ColumnDefinition column) =>
+        SqliteValues.GetDefault(value, column.Type, this.IsForum);
+
+    private static string GetForumType(ColumnDefinition column) =>
+        column.Type switch
+        {
+            ColumnType.Boolean => "INTEGER",
+            ColumnType.DateTime => SqliteTypes.ForumDate,
+            ColumnType.Guid => "CHAR(36)",
+            _ => SqliteTypes.GetNativeType(column)
+        };
 }

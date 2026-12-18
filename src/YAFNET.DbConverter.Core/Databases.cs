@@ -8,13 +8,16 @@ using YAF.DbConverter.Schema;
 /// <summary>
 /// A database whose content can be read.
 /// </summary>
-public interface ISourceDatabase : IDisposable
+public interface IDatabase : IDisposable
 {
     /// <summary>
     /// Gets a text that is the same for all connections to this database, and different for any other database.
     /// </summary>
     string GetIdentity();
+}
 
+public interface ISourceDatabase : IDatabase
+{
     DatabaseDefinition ReadDefinition(CancellationToken cancellationToken);
 
     /// <summary>
@@ -35,24 +38,21 @@ public sealed record ColumnPair(ColumnDefinition Source, ColumnDefinition Destin
 /// <summary>
 /// A database that can be written. Without <see cref="Commit"/> all changes are undone.
 /// </summary>
-public interface IDestinationDatabase : ISourceDatabase
+public interface IDestinationDatabase : IDatabase
 {
     /// <summary>
     /// Starts writing.
     /// </summary>
-    /// <param name="datesAreUtc">Whether the dates without a time zone are UTC.</param>
+    /// <param name="isForum">Whether this is a YAF forum, so that dates without a time zone are UTC.</param>
     /// <param name="warnings">The list for everything that can't be converted exactly.</param>
-    void Begin(bool datesAreUtc, ICollection<string> warnings);
+    void Begin(bool isForum, ICollection<string> warnings);
 
     /// <summary>
     /// Creates the tables, and returns them as they are named in this database, in the same order.
     /// </summary>
-    IReadOnlyList<TableDefinition> CreateTables(IReadOnlyList<TableDefinition> tables);
-
-    /// <summary>
-    /// Deletes all rows of the tables.
-    /// </summary>
-    void ClearTables(IReadOnlyList<TableDefinition> tables);
+    IReadOnlyList<TableDefinition> CreateTables(
+        IReadOnlyList<TableDefinition> tables,
+        IReadOnlyList<ViewDefinition> views);
 
     /// <summary>
     /// Writes the rows and returns their number.
@@ -67,4 +67,15 @@ public interface IDestinationDatabase : ISourceDatabase
     /// Checks the foreign keys and makes all changes permanent.
     /// </summary>
     void Commit();
+}
+
+/// <summary>
+/// A destination that already has tables, whose rows can be replaced.
+/// </summary>
+public interface IExistingDatabase : IDestinationDatabase, ISourceDatabase
+{
+    /// <summary>
+    /// Deletes all rows of the tables.
+    /// </summary>
+    void ClearTables(IReadOnlyList<TableDefinition> tables);
 }

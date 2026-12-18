@@ -21,8 +21,6 @@ public sealed class PostgreSqlDatabase : SqlDatabase
 
     private readonly List<string> disabledTriggers = [];
 
-    private readonly HashSet<string> textsWithNull = [];
-
     public PostgreSqlDatabase(string connectionString)
         : base(
             new NpgsqlConnection(
@@ -72,7 +70,7 @@ public sealed class PostgreSqlDatabase : SqlDatabase
 
     public override void Commit()
     {
-        this.CreateIndexesAndForeignKeys();
+        this.FinishTables();
 
         foreach (var trigger in this.disabledTriggers)
         {
@@ -92,11 +90,6 @@ public sealed class PostgreSqlDatabase : SqlDatabase
                 this.Execute($"{key} NOT VALID");
                 this.Warnings.Add($"Some rows of {ex.TableName} refer to rows that do not exist (foreign key {ex.ConstraintName})");
             }
-        }
-
-        foreach (var column in this.textsWithNull)
-        {
-            this.Warnings.Add($"Characters with the code 0 were removed from {column}, as PostgreSQL can't store them");
         }
 
         base.Commit();
@@ -147,18 +140,6 @@ public sealed class PostgreSqlDatabase : SqlDatabase
             ColumnType.Time => reader.GetFieldValue<TimeSpan>(index),
             _ => reader.GetValue(index)
         };
-
-    private protected override object? ConvertValue(object? value, ColumnPair columns, ref bool isRounded)
-    {
-        var result = base.ConvertValue(value, columns, ref isRounded);
-        if (result is string text && text.Contains('\0'))
-        {
-            this.textsWithNull.Add(columns.Destination.Name);
-            return text.Replace("\0", string.Empty);
-        }
-
-        return result;
-    }
 
     private protected override void WriteRows(
         TableDefinition table,

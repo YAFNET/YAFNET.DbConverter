@@ -1,12 +1,16 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="YAF.DbConverter.UI.DatabaseInput">
-  <Grid ColumnDefinitions="150,*,100" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+  <Grid ColumnDefinitions="150,*,100" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
     <TextBlock Text="Database type:" VerticalAlignment="Center" />
     <ComboBox x:Name="cboType" Grid.Column="1" HorizontalAlignment="Stretch" SelectionChanged="Type_Changed" />
     <TextBlock x:Name="lblLocation" Grid.Row="1" VerticalAlignment="Center" />
     <TextBox x:Name="txtLocation" Grid.Row="1" Grid.Column="1" TextChanged="Location_Changed" />
     <Button x:Name="btnSelect" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Stretch"
             HorizontalContentAlignment="Center" Click="Select_Click" />
+    <TextBlock x:Name="lblServer" Grid.Row="2" Text="SQL Server:" VerticalAlignment="Center" />
+    <TextBox x:Name="txtServer" Grid.Row="2" Grid.Column="1" TextChanged="Location_Changed" />
+    <Button x:Name="btnServer" Grid.Row="2" Grid.Column="2" Content="Create..." HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Center" Click="Server_Click" />
   </Grid>
 </UserControl>

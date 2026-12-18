@@ -31,10 +31,10 @@ internal sealed class SqlServerDialect : SqlDialect
                 $"decimal({column.Precision},{column.Scale})",
             ColumnType.Decimal => "decimal(38,10)",
             ColumnType.Double => "float",
-            ColumnType.String => GetTextType(column, isKey),
+            ColumnType.String => this.GetTextType(column, isKey),
             ColumnType.Binary when isKey => "varbinary(900)",
             ColumnType.Binary => column.Length is > 0 and <= 8000 ? $"varbinary({column.Length})" : "varbinary(max)",
-            ColumnType.DateTime => "datetime2",
+            ColumnType.DateTime => this.IsForum ? "datetime" : "datetime2",
             ColumnType.Date => "date",
             ColumnType.Time => "time",
             ColumnType.DateTimeOffset => "datetimeoffset",
@@ -44,7 +44,7 @@ internal sealed class SqlServerDialect : SqlDialect
 
     public override string GetIdentityDefinition(string nativeType) => $"{nativeType} IDENTITY(1,1) NOT NULL";
 
-    public override string? GetDefault(DefaultValue value, ColumnDefinition column, bool datesAreUtc) =>
+    public override string? GetDefault(DefaultValue value, ColumnDefinition column) =>
         value switch
         {
             DefaultValue.Now => "sysdatetime()",
@@ -71,10 +71,10 @@ internal sealed class SqlServerDialect : SqlDialect
         return index.IsUnique ? index with { NotNullColumns = [.. index.NotNullColumns, .. nullable] } : index;
     }
 
-    private static string GetTextType(ColumnDefinition column, bool isKey)
+    private string GetTextType(ColumnDefinition column, bool isKey)
     {
         var length = column.Length is > 0 and <= 4000 ? $"{column.Length}" : isKey ? $"{MaxKeyLength}" : "max";
 
-        return column.IgnoresCase ? $"nvarchar({length})" : $"nvarchar({length}) COLLATE Latin1_General_100_CS_AS";
+        return column.IgnoresCase || this.IsForum ? $"nvarchar({length})" : $"nvarchar({length}) COLLATE Latin1_General_100_CS_AS";
     }
 }

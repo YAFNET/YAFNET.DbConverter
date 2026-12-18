@@ -112,6 +112,8 @@ internal sealed partial class MySqlDefinitionReader(MySqlDatabase database, Canc
                 PrimaryKey = indexes[table.Name].Where(index => index.Name == "PRIMARY").Select(index => index.Column!)
                     .ToList(),
                 Indexes = indexes[table.Name].Where(index => index.Name != "PRIMARY").GroupBy(index => index.Name)
+                    // MySQL creates these itself for a foreign key.
+                    .Where(group => foreignKeys[table.Name].All(key => key.Name != group.Key))
                     .Where(group => group.All(index => index.Column != null)).Select(
                         group => new IndexDefinition(
                             group.Key,
