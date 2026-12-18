@@ -16,7 +16,7 @@ Moves a [YAF.NET](https://github.com/YAFNET/YAFNET) forum, or any other database
 2. Install a new, empty forum with the new type of database. Use the same table prefix (`DatabaseObjectQualifier`).
 3. Stop both forums.
 4. Start the converter, select both databases and "Replace the data of an existing database".
-5. Copy the uploaded files (`wwwroot/Uploads`), as they are not in the database.
+5. Copy the uploaded files (`wwwroot/uploads`), as they are not in the database.
 6. Start the new forum, and log in with a user of the old one.
 
 The tables are created by YAF.NET itself, so they are the same as in any other forum. If something fails or is cancelled, the destination stays as it was.
