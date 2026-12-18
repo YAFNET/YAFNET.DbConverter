@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4a78cf" />
+      <stop offset="1" stop-color="#4e4596" />
+    </linearGradient>
+    <!-- Cuts the gaps between the disks, and around the speech bubble. -->
+    <mask id="gaps" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <rect width="256" height="256" fill="#fff" />
+      <path d="M28 56a76 30 0 0 0 152 0M28 100a76 30 0 0 0 152 0M28 144a76 30 0 0 0 152 0" fill="none" stroke="#000" stroke-width="9" />
+      <use href="#bubble" fill="#000" stroke="#000" stroke-width="20" stroke-linejoin="round" />
+    </mask>
+    <path id="bubble" d="M124 116h88a20 20 0 0 1 20 20v56a20 20 0 0 1-20 20h-4v24l-28-24h-56a20 20 0 0 1-20-20v-56a20 20 0 0 1 20-20z" />
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#background)" />
+  <path d="M36 56a68 24 0 0 1 136 0v138a68 24 0 0 1-136 0z" fill="#fff" mask="url(#gaps)" />
+  <use href="#bubble" fill="#d43342" />
+  <path d="M130 148h72m-16-16 16 16-16 16M206 182h-72m16-16-16 16 16 16" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

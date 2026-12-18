@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="using:YAF.DbConverter.UI"
         x:Class="YAF.DbConverter.UI.MainWindow"
+        Icon="/Assets/icon.ico"
         Title="YAF.NET Database Converter"
         Width="760" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterScreen">
