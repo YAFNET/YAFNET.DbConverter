@@ -14,6 +14,7 @@ using Xunit;
 /// YAF_TEST_POSTGRESQL, YAF_TEST_MYSQL, YAF_TEST_MARIADB and YAF_TEST_SQLITE are other forums of the same version,
 /// whose data is replaced. Tests without a forum are skipped.
 /// </summary>
+[Collection("Backup files")]
 public class ForumTests
 {
     public static TheoryData<Server, Server> Directions
@@ -98,6 +99,50 @@ public class ForumTests
         finally
         {
             File.Delete(path);
+        }
+    }
+
+    /// <summary>
+    /// Reads the backup files of the source, which were created with the programs of the servers.
+    /// </summary>
+    [Theory]
+    [InlineData(Server.SqlServer, "*.bak")]
+    [InlineData(Server.PostgreSql, "postgresql*")]
+    [InlineData(Server.MySql, "mysql*")]
+    [InlineData(Server.MariaDb, "mariadb*")]
+    public void All_values_of_a_backup_are_kept(Server server, string pattern)
+    {
+        var source = GetLocation("YAF_TEST_SOURCE");
+        var folder = GetLocation("YAF_TEST_BACKUPS");
+        using var database = new TestDatabase(server);
+        var type = server switch
+        {
+            Server.SqlServer => DatabaseType.SqlServerBackup,
+            Server.PostgreSql => DatabaseType.PostgreSqlScript,
+            _ => DatabaseType.MySqlScript
+        };
+
+        var files = Directory.GetFiles(folder, pattern);
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+        {
+            using var destination = new TestDatabase(Server.SqlServer);
+            var warnings = new List<string>();
+            ConversionResult result;
+            using (var from = type.OpenSource(server == Server.SqlServer ? Path.GetFileName(file) : file, database.Location, warnings))
+            using (var to = destination.Type.OpenDestination(destination.Location, ConversionMode.CreateTables))
+            {
+                result = DatabaseConverter.Convert(
+                    from,
+                    to,
+                    new ConversionOptions(ConversionMode.CreateTables),
+                    cancellationToken: TestContext.Current.CancellationToken);
+            }
+
+            Assert.Empty(warnings);
+            Assert.Empty(result.Warnings);
+            Compare(source, Server.SqlServer, destination.Location, GetTolerance(server), result);
+            CompareViews(source, Server.SqlServer, destination.Location);
         }
     }
 

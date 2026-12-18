@@ -20,9 +20,7 @@ internal sealed class SqlServerBackup : IDestinationDatabase
 
     private readonly string temporaryPath;
 
-    private readonly SqlConnectionStringBuilder settings;
-
-    private readonly SqlConnection server;
+    private readonly SqlServerConnection server;
 
     private ICollection<string> warnings = [];
 
@@ -34,8 +32,7 @@ internal sealed class SqlServerBackup : IDestinationDatabase
     {
         this.path = FilePaths.GetNewFile(path);
         this.temporaryPath = FilePaths.GetTemporaryFile(this.path);
-        this.settings = new SqlConnectionStringBuilder(connectionString) { InitialCatalog = "master", Pooling = false };
-        this.server = new SqlConnection(this.settings.ConnectionString);
+        this.server = new SqlServerConnection(connectionString);
     }
 
     public string GetIdentity() => FilePaths.GetIdentity(this.path);
@@ -48,11 +45,11 @@ internal sealed class SqlServerBackup : IDestinationDatabase
         // The name is suggested when the backup is restored, so it is the one of the file if possible.
         var fileName = Path.GetFileNameWithoutExtension(this.path);
         fileName = fileName.Length is > 0 and <= 100 ? fileName : "yafnet";
-        var isUsed = this.Query("SELECT DB_ID(@name)", fileName) != null;
+        var isUsed = this.server.Query("SELECT DB_ID(@name)", fileName) != null;
         var newName = isUsed ? $"{fileName}_{Guid.NewGuid():N}" : fileName;
         try
         {
-            this.Execute($"CREATE DATABASE {Quote(newName)}");
+            this.server.Execute($"CREATE DATABASE {SqlServerConnection.Quote(newName)}");
         }
         catch (SqlException ex)
         {
@@ -60,10 +57,9 @@ internal sealed class SqlServerBackup : IDestinationDatabase
         }
 
         this.name = newName;
-        this.Execute($"ALTER DATABASE {Quote(this.name)} SET RECOVERY SIMPLE");
+        this.server.Execute($"ALTER DATABASE {SqlServerConnection.Quote(this.name)} SET RECOVERY SIMPLE");
 
-        this.database = new SqlServerDatabase(
-            new SqlConnectionStringBuilder(this.settings.ConnectionString) { InitialCatalog = this.name }.ConnectionString);
+        this.database = this.server.OpenDatabase(this.name);
         this.database.Begin(isForum, warnings);
     }
 
@@ -109,7 +105,7 @@ internal sealed class SqlServerBackup : IDestinationDatabase
         this.database?.Dispose();
         if (this.name.Length > 0)
         {
-            this.DropDatabase();
+            this.server.DropDatabase(this.name, this.warnings);
         }
 
         this.server.Dispose();
@@ -119,26 +115,24 @@ internal sealed class SqlServerBackup : IDestinationDatabase
         }
     }
 
-    private static string Quote(string name) => $"[{name.Replace("]", "]]")}]";
-
     /// <summary>
     /// Creates the backup in the backup folder of the server, the only one where it surely can write.
     /// </summary>
     /// <returns>The path on the server.</returns>
     private string CreateBackup()
     {
-        var sql = $"BACKUP DATABASE {Quote(this.name)} TO DISK = @name WITH INIT, CHECKSUM";
+        var sql = $"BACKUP DATABASE {SqlServerConnection.Quote(this.name)} TO DISK = @name WITH INIT, CHECKSUM";
         var fileName = $"yafnet_converter_{Guid.NewGuid():N}.bak";
         try
         {
-            this.Execute($"{sql}, COMPRESSION", fileName);
+            this.server.Execute($"{sql}, COMPRESSION", fileName);
         }
         catch (SqlException ex) when (ex.Errors.Cast<SqlError>().Any(error => error.Number == CompressionNotSupported))
         {
-            this.Execute(sql, fileName);
+            this.server.Execute(sql, fileName);
         }
 
-        return (string?)this.Query(
+        return (string?)this.server.Query(
                    "SELECT physical_device_name FROM msdb.dbo.backupmediafamily WHERE physical_device_name LIKE '%' + @name",
                    fileName) ?? fileName;
     }
@@ -146,7 +140,7 @@ internal sealed class SqlServerBackup : IDestinationDatabase
     private void Download(string serverFile)
     {
         // This statement allows no parameter for the file.
-        using var command = this.CreateCommand(
+        using var command = this.server.CreateCommand(
             $"SELECT BulkColumn FROM OPENROWSET(BULK N'{serverFile.Replace("'", "''")}', SINGLE_BLOB) AS backup_file");
         using var reader = command.ExecuteReader(CommandBehavior.SequentialAccess);
         reader.Read();
@@ -160,7 +154,7 @@ internal sealed class SqlServerBackup : IDestinationDatabase
         try
         {
             // The second one is for versions before 2019.
-            this.Execute(
+            this.server.Execute(
                 """
                 IF OBJECT_ID('master.sys.xp_delete_files') IS NOT NULL EXEC master.sys.xp_delete_files @name
                 ELSE EXEC master.sys.xp_delete_file 0, @name
@@ -171,60 +165,5 @@ internal sealed class SqlServerBackup : IDestinationDatabase
         {
             this.warnings.Add($"The temporary file {serverFile} on the SQL Server can't be deleted. ({ex.Message})");
         }
-    }
-
-    private void DropDatabase()
-    {
-        try
-        {
-            // A cancelled conversion can still be active for a moment.
-            this.Execute(
-                $"""
-                 ALTER DATABASE {Quote(this.name)} SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-                 DROP DATABASE {Quote(this.name)};
-                 """);
-        }
-        catch (Exception ex) when (ex is SqlException or InvalidOperationException)
-        {
-            this.warnings.Add($"The temporary database {this.name} on the SQL Server can't be deleted. ({ex.Message})");
-            return;
-        }
-
-        try
-        {
-            this.Execute("EXEC msdb.dbo.sp_delete_database_backuphistory @name", this.name);
-        }
-        catch (SqlException)
-        {
-            // This needs a special permission. The entry does no harm.
-        }
-    }
-
-    private void Execute(string sql, string? parameter = null)
-    {
-        using var command = this.CreateCommand(sql, parameter);
-        command.ExecuteNonQuery();
-    }
-
-    /// <summary>
-    /// Reads the first value, null if there is none.
-    /// </summary>
-    private object? Query(string sql, string parameter)
-    {
-        using var command = this.CreateCommand(sql, parameter);
-        return command.ExecuteScalar() is { } value and not DBNull ? value : null;
-    }
-
-    private SqlCommand CreateCommand(string sql, string? parameter = null)
-    {
-        var command = this.server.CreateCommand();
-        command.CommandText = sql;
-        command.CommandTimeout = 0;
-        if (parameter != null)
-        {
-            command.Parameters.AddWithValue("@name", parameter);
-        }
-
-        return command;
     }
 }

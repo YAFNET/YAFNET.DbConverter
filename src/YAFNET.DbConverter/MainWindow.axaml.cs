@@ -3,8 +3,6 @@
 
 namespace YAF.DbConverter.UI;
 
-using System.Text;
-
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -20,7 +18,6 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         this.InitializeComponent();
-        this.inpDestination.Types = DatabaseType.Destinations;
         this.inpDestination.Type = DatabaseType.Sqlite;
         this.Title = $"YAF.NET Database Converter {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}";
     }
@@ -42,10 +39,15 @@ public partial class MainWindow : Window
     {
         this.btnStart.IsEnabled = this.inpSource.IsComplete && this.inpDestination.IsComplete;
 
+        this.lblRestore.IsVisible = this.inpSource.Type.IsBackup;
+        this.lblRestore.Text = this.inpSource.Type == DatabaseType.SqlServerBackup
+                                   ? "The server restores the backup to a temporary database. It must be able to read the file."
+                                   : "The script is run in a temporary database on the server.";
+
         var type = this.inpDestination.Type;
         this.pnlMode.IsVisible = !type.IsBackup;
         this.lblBackup.IsVisible = type.IsBackup;
-        this.lblBackup.Text = type.Server == null
+        this.lblBackup.Text = type.DestinationServer == null
                                   ? "Run the script in an empty database. It creates all tables."
                                   : "The server creates the backup. It can be restored on the same or a newer version of SQL Server.";
     }
@@ -62,22 +64,19 @@ public partial class MainWindow : Window
 
     private async void Start_Click(object? sender, RoutedEventArgs e)
     {
-        var source = new Database(this.inpSource.Type, this.inpSource.Location, null);
+        var source = new Database(this.inpSource.Type, this.inpSource.Location, this.inpSource.Server);
         var destination = new Database(this.inpDestination.Type, this.inpDestination.Location, this.inpDestination.Server);
         var isNew = destination.Type.IsBackup || this.rbtCreate.IsChecked == true;
 
+        var warnings = new List<string>();
         var (title, text) = ("Conversion failed", string.Empty);
         this.SetBusy(true);
         try
         {
-            if (await this.ConfirmAsync(destination, isNew))
+            if (await this.ConfirmAsync(destination, isNew) && await this.ConvertAsync(source, destination, isNew, warnings) is { } result)
             {
-                var tables = isNew ? await this.SelectTablesAsync(source) : null;
-                if (!isNew || tables != null)
-                {
-                    var result = await this.ConvertAsync(source, destination, isNew, tables);
-                    (title, text) = ("Conversion finished", Describe(result));
-                }
+                (title, text) = ("Conversion finished", $"{result.Rows:N0} rows in {result.Tables} tables were converted.");
+                warnings.AddRange(result.Warnings);
             }
         }
         catch (OperationCanceledException)
@@ -90,6 +89,11 @@ public partial class MainWindow : Window
             var cause = ex.GetBaseException().Message;
             text = ex.Message.Contains(cause) ? ex.Message : $"{ex.Message}\n\n{cause}";
             text += "\n\nThe destination was not changed.";
+        }
+
+        if (warnings.Count > 0)
+        {
+            text += $"\n\nNot everything could be converted exactly:{string.Concat(warnings.Select(warning => $"\n- {warning}"))}";
         }
 
         this.SetBusy(false);
@@ -120,42 +124,54 @@ public partial class MainWindow : Window
                    : Task.FromResult(true);
     }
 
-    private async Task<IReadOnlySet<(string Schema, string Name)>?> SelectTablesAsync(Database source)
-    {
-        this.lblMessage.Text = "Reading the tables...";
-        var token = this.cancellation!.Token;
-        var tables = await Task.Run(
-                         () =>
-                         {
-                             using var database = source.Type.OpenSource(source.Location);
-                             return database.ReadDefinition(token).Tables;
-                         },
-                         token);
-
-        return await new TableSelectionDialog(tables).ShowDialog<IReadOnlySet<(string Schema, string Name)>?>(this);
-    }
-
-    private Task<ConversionResult> ConvertAsync(
+    /// <summary>
+    /// Converts the tables, null if the user selects none.
+    /// </summary>
+    private async Task<ConversionResult?> ConvertAsync(
         Database source,
         Database destination,
         bool isNew,
-        IReadOnlySet<(string Schema, string Name)>? tables)
+        List<string> warnings)
     {
         var token = this.cancellation!.Token;
-        var mode = isNew ? ConversionMode.CreateTables : ConversionMode.ReplaceData;
+
+        // A backup is only restored once, for the selection and the conversion.
+        var from = await Task.Run(() => source.Type.OpenSource(source.Location, source.Server, warnings), token);
+        try
+        {
+            this.lblMessage.Text = source.Type.IsBackup ? "Restoring the backup file..." : "Reading the tables...";
+            var tables = await Task.Run(() => from.ReadDefinition(token).Tables, token);
+            var selection = isNew
+                                ? await new TableSelectionDialog(tables).ShowDialog<IReadOnlySet<(string Schema, string Name)>?>(this)
+                                : null;
+            if (isNew && selection == null)
+            {
+                return null;
+            }
+
+            return await Task.Run(() => this.Convert(from, destination, selection, token), token);
+        }
+        finally
+        {
+            // Deleting a restored backup takes a moment.
+            await Task.Run(from.Dispose, CancellationToken.None);
+        }
+    }
+
+    private ConversionResult Convert(
+        ISourceDatabase source,
+        Database destination,
+        IReadOnlySet<(string Schema, string Name)>? tables,
+        CancellationToken token)
+    {
+        var mode = tables == null ? ConversionMode.ReplaceData : ConversionMode.CreateTables;
         var options = new ConversionOptions(mode)
         {
             TableFilter = tables == null ? null : (TableDefinition table) => tables.Contains((table.Schema, table.Name))
         };
 
-        return Task.Run(
-            () =>
-            {
-                using var from = source.Type.OpenSource(source.Location);
-                using var to = destination.Type.OpenDestination(destination.Location, mode, destination.Server);
-                return DatabaseConverter.Convert(from, to, options, this.ShowProgress, token);
-            },
-            token);
+        using var to = destination.Type.OpenDestination(destination.Location, mode, destination.Server);
+        return DatabaseConverter.Convert(source, to, options, this.ShowProgress, token);
     }
 
     private void ShowProgress(ConversionProgress progress)
@@ -169,21 +185,6 @@ public partial class MainWindow : Window
                     this.pbrProgress.Value = progress.Percent;
                 }
             });
-    }
-
-    private static string Describe(ConversionResult result)
-    {
-        var text = new StringBuilder($"{result.Rows:N0} rows in {result.Tables} tables were converted.");
-        if (result.Warnings.Count > 0)
-        {
-            text.Append("\n\nNot everything could be converted exactly:");
-            foreach (var warning in result.Warnings)
-            {
-                text.Append("\n- ").Append(warning);
-            }
-        }
-
-        return text.ToString();
     }
 
     private void SetBusy(bool isBusy)

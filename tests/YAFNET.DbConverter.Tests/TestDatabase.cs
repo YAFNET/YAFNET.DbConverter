@@ -31,8 +31,6 @@ public sealed class TestDatabase : IDisposable
 {
     private readonly Server server;
 
-    private readonly string name = $"converter_{Guid.NewGuid():N}";
-
     private readonly string serverConnection = string.Empty;
 
     public TestDatabase(Server server)
@@ -42,7 +40,7 @@ public sealed class TestDatabase : IDisposable
 
         if (server == Server.Sqlite)
         {
-            this.Location = Path.Combine(Path.GetTempPath(), $"{this.name}.db");
+            this.Location = Path.Combine(Path.GetTempPath(), $"{this.Name}.db");
             return;
         }
 
@@ -56,9 +54,11 @@ public sealed class TestDatabase : IDisposable
         this.serverConnection = Environment.GetEnvironmentVariable(variable) ?? string.Empty;
         Assert.SkipWhen(this.serverConnection.Length == 0, $"{variable} is not set");
 
-        Execute(server, this.serverConnection, $"CREATE DATABASE {this.name}");
-        this.Location = $"{this.serverConnection};{(server == Server.SqlServer ? "Initial Catalog" : "Database")}={this.name}";
+        Execute(server, this.serverConnection, $"CREATE DATABASE {this.Name}");
+        this.Location = $"{this.serverConnection};{(server == Server.SqlServer ? "Initial Catalog" : "Database")}={this.Name}";
     }
+
+    public string Name { get; } = $"converter_{Guid.NewGuid():N}";
 
     public DatabaseType Type { get; }
 
@@ -157,9 +157,9 @@ public sealed class TestDatabase : IDisposable
                 this.serverConnection,
                 this.server switch
                 {
-                    Server.SqlServer => $"DROP DATABASE {this.name}",
-                    Server.PostgreSql => $"DROP DATABASE {this.name} WITH (FORCE)",
-                    _ => $"DROP DATABASE {this.name}"
+                    Server.SqlServer => $"DROP DATABASE {this.Name}",
+                    Server.PostgreSql => $"DROP DATABASE {this.Name} WITH (FORCE)",
+                    _ => $"DROP DATABASE {this.Name}"
                 });
         }
     }

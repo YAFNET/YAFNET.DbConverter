@@ -2,14 +2,14 @@
 
 Moves a [YAF.NET](https://github.com/YAFNET/YAFNET) forum, or any other database, to a different type of database. Runs on Windows and Linux.
 
-| | Source | Destination | Backup file as destination |
-|---|---|---|---|
-| SQL Server | yes | yes | `.bak` |
-| PostgreSQL | yes | yes | `.sql` script |
-| MySQL / MariaDB | yes | yes | `.sql` script |
-| SQLite | yes | yes | the database file itself |
+| | Connection | Backup file |
+|---|---|---|
+| SQL Server | yes | `.bak` |
+| PostgreSQL | yes | `.sql` script |
+| MySQL / MariaDB | yes | `.sql` script |
+| SQLite | | the database file itself |
 
-Backup files as source are planned.
+Each of them can be the source and the destination.
 
 ## Move a forum
 
@@ -40,6 +40,21 @@ Select a backup file as destination, and restore it on the server yourself. It c
 
 With "Create new tables" the same can be done directly in an empty database on a server.
 
+### From a backup file
+
+Select the backup file as source. Only a server can read it, so the converter also needs the connection string of one, for example on your own computer. It restores the backup there to a temporary database, and deletes it at the end. Other databases on this server are not changed.
+
+| File | Server | Create the file with |
+|---|---|---|
+| SQL Server backup file | SQL Server of the same or a newer version | SQL Server Management Studio, or `BACKUP DATABASE` |
+| PostgreSQL script | PostgreSQL | `pg_dump -U postgres --file=yafnet.sql yafnet` |
+| MySQL / MariaDB script | The same one as the source, MySQL or MariaDB | `mysqldump -u root -p --result-file=yafnet.sql yafnet`, or phpMyAdmin |
+
+- SQL Server opens the `.bak` file itself, so it has to be on the same computer, in a folder the server can read. The user needs the server role `sysadmin`. On Windows, SQL Server Express LocalDB is the easiest way, as it can read all of your files: `Data Source=(localdb)\MSSQLLocalDB;Integrated Security=True`.
+- If a `.bak` file contains several backups, the newest full one is used. Differential and log backups are not used.
+- Scripts must be encoded as UTF-8 and contain only one database. They can be compressed with gzip (`.sql.gz`).
+- pgAdmin creates files with the format "custom" by default. Select "Plain", or convert the file with `pg_restore --file=yafnet.sql yafnet.backup`.
+
 ### MySQL and MariaDB
 
 - YAF.NET creates the columns for attachments and avatars with the type `blob`, which only allows 64 KB. If the old forum stores larger files in the database, the converter stops with a message. Enlarge the columns of the new forum first (not needed for new tables and scripts, they allow 4 GB):
@@ -68,7 +83,7 @@ Some differences between the databases remain:
 
 ## Development
 
-The .NET 11 SDK is needed. `YAFNET.DbConverter.Core` contains the conversion: each type of database is a class derived from `SqlDatabase`, which knows nothing about the others. `SqlScript` and `SqlServerBackup` write the backup files. `DatabaseType` lists them all for the user interface.
+The .NET 11 SDK is needed. `YAFNET.DbConverter.Core` contains the conversion: each type of database is a class derived from `SqlDatabase`, which knows nothing about the others. `SqlScript` and `SqlServerBackup` write the backup files, the classes derived from `RestoredBackup` read them. `DatabaseType` lists them all for the user interface.
 
 ```sh
 dotnet build
@@ -84,7 +99,7 @@ Tests are skipped if the environment variables they need are missing. On these s
 | `MYSQL_TEST_CONNECTION` | MySQL |
 | `MARIADB_TEST_CONNECTION` | MariaDB |
 
-`ForumTests` converts a forum in all directions, also with scripts, and compares every value. `YAF_TEST_SOURCE` is a forum on SQL Server, which is only read. `YAF_TEST_SQLSERVER`, `YAF_TEST_POSTGRESQL`, `YAF_TEST_MYSQL`, `YAF_TEST_MARIADB` and `YAF_TEST_SQLITE` (a file) are newly installed forums of the same version. **Their data is replaced.**
+`ForumTests` converts a forum in all directions, also with scripts, and compares every value. `YAF_TEST_SOURCE` is a forum on SQL Server, which is only read. `YAF_TEST_SQLSERVER`, `YAF_TEST_POSTGRESQL`, `YAF_TEST_MYSQL`, `YAF_TEST_MARIADB` and `YAF_TEST_SQLITE` (a file) are newly installed forums of the same version. **Their data is replaced.** `YAF_TEST_BACKUPS` is a folder with backups of the first one, named `postgresql*`, `mysql*`, `mariadb*` and `*.bak`. The last ones are read from the default backup folder of the server, the files here are only used for their names.
 
 ## License
 

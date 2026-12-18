@@ -14,6 +14,14 @@ using Xunit;
 /// </summary>
 public sealed class BackupTests : IDisposable
 {
+    /// <summary>A query for all values of <see cref="CreateSource"/> on SQL Server.</summary>
+    internal const string AllValues =
+        """
+        SELECT Id, CONVERT(int, Flag), Big, CONVERT(varchar(60), Huge), CONVERT(varchar(60), CONVERT(float, Number), 3), Text,
+               CONVERT(varchar(max), Data, 2), CONVERT(varchar(60), CONVERT(datetime2(6), Created), 126), CONVERT(varchar(60), Token)
+        FROM Items ORDER BY Id
+        """;
+
     private const string Text = "line 1\r\nline 2\ttab \\n \\\\ 'quote' \"double\" ` \\N {0} @x $1 $converter$ ; -- /* :a % \x1a ä 漢 😀";
 
     private readonly string path = Path.Combine(Path.GetTempPath(), $"converter_{Guid.NewGuid():N}");
@@ -37,13 +45,7 @@ public sealed class BackupTests : IDisposable
         this.Restore(restored);
         Assert.Empty(restored.ConvertTo(result, ConversionMode.CreateTables).Warnings);
 
-        const string Query =
-            """
-            SELECT Id, CONVERT(int, Flag), Big, CONVERT(varchar(60), Huge), CONVERT(varchar(60), CONVERT(float, Number), 3), Text,
-                   CONVERT(varchar(max), Data, 2), CONVERT(varchar(60), CONVERT(datetime2(6), Created), 126), CONVERT(varchar(60), Token)
-            FROM Items ORDER BY Id
-            """;
-        Assert.Equal(source.Query(Query), result.Query(Query));
+        Assert.Equal(source.Query(AllValues), result.Query(AllValues));
         Assert.Equal("1", result.Query("SELECT count(*) FROM sys.foreign_keys"));
         Assert.Equal("1", result.Query("SELECT count(*) FROM sys.indexes WHERE is_unique = 1 AND is_primary_key = 0 AND object_id = OBJECT_ID('Items')"));
 
@@ -169,7 +171,7 @@ public sealed class BackupTests : IDisposable
         }
     }
 
-    private static TestDatabase CreateSource()
+    internal static TestDatabase CreateSource()
     {
         var database = new TestDatabase(Server.SqlServer);
         database.Execute(

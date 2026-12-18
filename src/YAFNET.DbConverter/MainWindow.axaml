@@ -9,9 +9,10 @@
     <StackPanel x:Name="pnlInput" Spacing="14">
       <TextBlock Text="Source" FontWeight="SemiBold" />
       <ui:DatabaseInput x:Name="inpSource" LocationChanged="Input_Changed" />
+      <TextBlock x:Name="lblRestore" Margin="160,0,0,0" TextWrapping="Wrap" IsVisible="False" />
 
       <TextBlock Text="Destination" FontWeight="SemiBold" />
-      <ui:DatabaseInput x:Name="inpDestination" LocationChanged="Input_Changed" />
+      <ui:DatabaseInput x:Name="inpDestination" IsDestination="True" LocationChanged="Input_Changed" />
       <TextBlock x:Name="lblBackup" Margin="160,0,0,0" TextWrapping="Wrap" IsVisible="False" />
       <StackPanel x:Name="pnlMode" Margin="160,0,0,0">
         <RadioButton x:Name="rbtReplace" GroupName="Mode" IsChecked="True" IsCheckedChanged="Mode_Changed"

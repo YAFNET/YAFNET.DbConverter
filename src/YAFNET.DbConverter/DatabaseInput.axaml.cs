@@ -15,7 +15,7 @@ public partial class DatabaseInput : UserControl
     public DatabaseInput()
     {
         this.InitializeComponent();
-        this.cboType.ItemsSource = DatabaseType.Sources;
+        this.cboType.ItemsSource = DatabaseType.All;
         this.cboType.SelectedIndex = 0;
     }
 
@@ -30,25 +30,19 @@ public partial class DatabaseInput : UserControl
     /// <summary>Gets the connection string or file.</summary>
     public string Location => this.txtLocation.Text?.Trim() ?? string.Empty;
 
-    /// <summary>Gets the connection string of the server that creates a backup, null if none is needed.</summary>
-    public string? Server => this.Type.Server == null ? null : this.txtServer.Text?.Trim() ?? string.Empty;
+    /// <summary>Gets the connection string of the server that reads or creates a backup, null if none is needed.</summary>
+    public string? Server => this.ServerType == null ? null : this.txtServer.Text?.Trim() ?? string.Empty;
 
     /// <summary>Gets a value indicating whether nothing is missing.</summary>
     public bool IsComplete => this.Location.Length > 0 && this.Server != string.Empty;
 
-    /// <summary>Gets or sets the types to choose from.</summary>
-    public IReadOnlyList<DatabaseType> Types
-    {
-        get => (IReadOnlyList<DatabaseType>)this.cboType.ItemsSource!;
-        set
-        {
-            this.cboType.ItemsSource = value;
-            this.cboType.SelectedIndex = 0;
-        }
-    }
+    /// <summary>Gets or sets a value indicating whether this is the destination instead of the source.</summary>
+    public bool IsDestination { get; set; }
 
     /// <summary>Gets or sets a value indicating whether a file that does not exist yet can be selected.</summary>
     public bool AllowsNewFile { get; set; }
+
+    private DatabaseType? ServerType => this.IsDestination ? this.Type.DestinationServer : this.Type.SourceServer;
 
     private void Type_Changed(object? sender, SelectionChangedEventArgs e)
     {
@@ -57,8 +51,12 @@ public partial class DatabaseInput : UserControl
             return;
         }
 
-        this.lblServer.IsVisible = this.txtServer.IsVisible = this.btnServer.IsVisible = this.Type.Server != null;
-        this.txtServer.PlaceholderText = "Data Source=server;Integrated Security=True";
+        // The connection strings of two types of servers are different.
+        var server = this.ServerType;
+        this.lblServer.IsVisible = this.txtServer.IsVisible = this.btnServer.IsVisible = server != null;
+        this.lblServer.Text = $"{server?.Name}:";
+        this.txtServer.PlaceholderText = server?.ServerExample;
+        this.txtServer.Text = string.Empty;
         this.lblLocation.Text = this.Type.IsBackup ? "Backup file:" : this.Type.IsFile ? "Database file:" : "Connection string:";
         this.btnSelect.Content = this.Type.IsFile ? "Browse..." : "Create...";
         this.txtLocation.PlaceholderText = this.Type.Example;
@@ -84,7 +82,7 @@ public partial class DatabaseInput : UserControl
     {
         await this.SelectAsync(
             this.txtServer,
-            window => new ConnectionDialog(this.Type.Server!, this.Server!, false).ShowDialog<string?>(window));
+            window => new ConnectionDialog(this.ServerType!, this.Server!, false).ShowDialog<string?>(window));
     }
 
     private async Task SelectAsync(TextBox box, Func<Window, Task<string?>> select)
@@ -111,7 +109,7 @@ public partial class DatabaseInput : UserControl
             new("All files") { Patterns = ["*"] }
         ];
 
-        var file = this.AllowsNewFile || this.Type.IsBackup
+        var file = this.AllowsNewFile || (this.IsDestination && this.Type.IsBackup)
                        ? await storage.SaveFilePickerAsync(
                              new FilePickerSaveOptions 
                              {

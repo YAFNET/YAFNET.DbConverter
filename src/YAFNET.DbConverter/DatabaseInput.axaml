@@ -8,7 +8,7 @@
     <TextBox x:Name="txtLocation" Grid.Row="1" Grid.Column="1" TextChanged="Location_Changed" />
     <Button x:Name="btnSelect" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Stretch"
             HorizontalContentAlignment="Center" Click="Select_Click" />
-    <TextBlock x:Name="lblServer" Grid.Row="2" Text="SQL Server:" VerticalAlignment="Center" />
+    <TextBlock x:Name="lblServer" Grid.Row="2" VerticalAlignment="Center" />
     <TextBox x:Name="txtServer" Grid.Row="2" Grid.Column="1" TextChanged="Location_Changed" />
     <Button x:Name="btnServer" Grid.Row="2" Grid.Column="2" Content="Create..." HorizontalAlignment="Stretch"
             HorizontalContentAlignment="Center" Click="Server_Click" />
