@@ -251,7 +251,7 @@ internal sealed class ScriptReader : IDisposable
         }
 
         this.text.SetLength(start);
-        this.text.Write(Encoding.ASCII.GetBytes($"x'{Convert.ToHexString(bytes.ToArray())}'"));
+        this.text.Write(Encoding.ASCII.GetBytes($"x'{Convert.ToHexString([.. bytes])}'"));
     }
 
     /// <summary>
