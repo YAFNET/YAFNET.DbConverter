@@ -16,6 +16,8 @@ public abstract class SqlWriter : IDestinationDatabase
 
     private readonly HashSet<string> textsWithNull = [];
 
+    private readonly HashSet<string> emptyNumbers = [];
+
     private TableBuilder? builder;
 
     private protected abstract SqlDialect Dialect { get; }
@@ -89,7 +91,7 @@ public abstract class SqlWriter : IDestinationDatabase
                 {
                     try
                     {
-                        row[i] = this.ConvertValue(row[i], columns[i], ref rounded[i]);
+                        row[i] = this.ConvertValue(row[i] ?? this.GetMissingNumber(table, columns[i]), columns[i], ref rounded[i]);
                     }
                     catch (Exception ex) when (ex is FormatException or OverflowException or InvalidCastException
                                                    or ArgumentException or SqlTypeException)
@@ -152,6 +154,11 @@ public abstract class SqlWriter : IDestinationDatabase
                 $"The destination stores fewer fractions of a second. Dates were rounded in {this.roundedDates.Count} columns, such as {this.roundedDates[0]}");
         }
 
+        foreach (var column in this.emptyNumbers)
+        {
+            this.Warnings.Add($"Empty values of {column} were replaced by 0, as the destination does not allow them");
+        }
+
         foreach (var column in this.textsWithNull)
         {
             this.Warnings.Add($"Characters with the code 0 were removed from {column}, as the destination can't store them");
@@ -204,6 +211,26 @@ public abstract class SqlWriter : IDestinationDatabase
     /// Gets the length of a text as the database counts it.
     /// </summary>
     private protected virtual int GetLength(string text) => text.EnumerateRunes().Count();
+
+    /// <summary>
+    /// Gets the number for an empty value of an old forum. New ones do not allow them in some columns, and YAF also
+    /// reads them as 0. Null if the value can stay empty, or for other databases.
+    /// </summary>
+    private object? GetMissingNumber(TableDefinition table, ColumnPair columns)
+    {
+        if (!this.Dialect.IsForum || columns.Destination.IsNullable
+                                  || columns.Source.Type is not (ColumnType.Integer or ColumnType.Boolean))
+        {
+            return null;
+        }
+
+        this.emptyNumbers.Add($"{table.Name}.{columns.Destination.Name}");
+        return columns.Source.Type switch
+        {
+            ColumnType.Boolean => default(bool),
+            _ => default(int)
+        };
+    }
 
     private protected virtual void AddRounded(TableDefinition table, ColumnPair columns)
     {

@@ -27,11 +27,12 @@ public partial class MessageDialog : Window
     /// <summary>
     /// Asks for a confirmation.
     /// </summary>
-    public static Task<bool> Confirm(Window owner, string title, string text, string action)
+    public static Task<bool> Confirm(Window owner, string title, string text, string action, string cancel = "Cancel")
     {
         var dialog = new MessageDialog { Title = title };
         dialog.lblText.Text = text;
         dialog.btnOk.Content = action;
+        dialog.btnCancel.Content = cancel;
         dialog.btnCancel.IsVisible = true;
         return dialog.ShowDialog<bool>(owner);
     }

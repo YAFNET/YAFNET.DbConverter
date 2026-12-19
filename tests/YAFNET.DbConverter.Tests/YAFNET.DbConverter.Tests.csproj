@@ -9,6 +9,10 @@
     <ProjectReference Include="..\..\src\YAFNET.DbConverter\YAFNET.DbConverter.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Old forums, from the upgrade tests of YAF.NET. -->
+    <None Include="Snapshots\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
     <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364">
       <PrivateAssets>all</PrivateAssets>

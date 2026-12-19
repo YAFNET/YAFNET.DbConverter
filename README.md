@@ -13,7 +13,7 @@ Each of them can be the source and the destination.
 
 ## Move a forum
 
-1. Update the old forum to YAF.NET 4.1.1, and stop it.
+1. Stop the old forum. If it is older than YAF.NET 4.1.1, update it first, or let the converter [upgrade a copy](#upgrade-an-old-forum).
 2. Create an empty database on the new server. This is not needed for SQLite.
 3. Start the converter, select both databases and "Replace the data of existing tables". The converter creates a new forum in the empty database, and fills it.
 4. Set up the website of YAF.NET 4.1.1 or newer for the new type of database. Enter the connection string, and the same table prefix (`DatabaseObjectQualifier`) as before.
@@ -57,6 +57,14 @@ Select the backup file as source. Only a server can read it, so the converter al
 - Scripts must be encoded as UTF-8 and contain only one database. They can be compressed with gzip (`.sql.gz`).
 - pgAdmin creates files with the format "custom" by default. Select "Plain", or convert the file with `pg_restore --file=yafnet.sql yafnet.backup`.
 
+### Upgrade an old forum
+
+The converter can upgrade forums from YAF.NET 1.9.6 or newer to 4.1.1. It only does this with a copy, the source is never changed. So the source must be a backup file, which is restored to a temporary database, or a SQLite database. For a forum on a server, create a backup file as described above.
+
+- With "Replace the data of existing tables" the copy is upgraded if the destination is empty or has the new version. For new tables and backup files the converter asks.
+- The upgrade of forums older than YAF.NET 3.0 changes the names of the uploaded files, but the converter only has the database. If attachments are stored as files, it shows how to rename them in the folder `uploads`.
+- The converter can't upgrade forums older than 1.9.6.
+
 ### MySQL and MariaDB
 
 - YAF.NET creates the columns for attachments and avatars with the type `blob`, which only allows 64 KB. If the old forum stores larger files in the database, the converter stops with a message. Enlarge the columns of the new forum first (not needed for new tables and scripts, they allow 4 GB):
@@ -96,7 +104,7 @@ Connection strings are not logged, but the error messages of the databases can c
 
 The .NET 11 SDK is needed. `YAFNET.DbConverter.Core` contains the conversion: each type of database is a class derived from `SqlDatabase`, which knows nothing about the others. `SqlScript` and `SqlServerBackup` write the backup files, the classes derived from `RestoredBackup` read them. `DatabaseType` lists them all for the user interface.
 
-`YAFNET.DbConverter.Forum` creates new forums with the packages of YAF.NET. It is a program of its own in the folder `forum`, as it needs other versions of some libraries than the user interface. The version of these packages is the one of the new forums: if it changes, also change it in the steps above.
+`YAFNET.DbConverter.Forum` creates and upgrades forums with the packages of YAF.NET. It is a program of its own in the folder `forum`, as it needs other versions of some libraries than the user interface. The version of these packages is the one of the new forums: if it changes, also change `ForumVersion`, the steps above, and the files in the folder `resources`, which are from the folder `wwwroot/resources` of the website.
 
 ```sh
 dotnet build
@@ -111,6 +119,8 @@ dotnet test --project tests/YAFNET.DbConverter.Tests/YAFNET.DbConverter.Tests.cs
 | `POSTGRESQL_TEST_CONNECTION` | PostgreSQL |
 | `MYSQL_TEST_CONNECTION` | MySQL |
 | `MARIADB_TEST_CONNECTION` | MariaDB |
+
+`UpgradeTests` moves forums of old versions, from the upgrade tests of YAF.NET. For the backups of SQL Server `MSSQL_TEST_SNAPSHOTS` is also needed: the path of the folder `tests/YAFNET.DbConverter.Tests/Snapshots` on the server. LocalDB can't restore them.
 
 `ForumTests` converts a forum in all directions, also with scripts, and compares every value. `YAF_TEST_SOURCE` is a forum on SQL Server, which is only read. `YAF_TEST_SQLSERVER`, `YAF_TEST_POSTGRESQL`, `YAF_TEST_MYSQL`, `YAF_TEST_MARIADB` and `YAF_TEST_SQLITE` (a file) are newly installed forums of the same version. **Their data is replaced.** `YAF_TEST_BACKUPS` is a folder with backups of the first one, named `postgresql*`, `mysql*`, `mariadb*` and `*.bak`. The last ones are read from the default backup folder of the server, the files here are only used for their names.
 

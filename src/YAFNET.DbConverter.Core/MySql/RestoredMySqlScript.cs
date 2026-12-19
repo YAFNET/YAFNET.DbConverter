@@ -26,6 +26,8 @@ internal sealed partial class RestoredMySqlScript(string connectionString, strin
         Pooling = false, AllowUserVariables = true
     };
 
+    public override string ConnectionString => this.GetConnectionString(this.DatabaseName);
+
     protected override string CreateDatabaseSql => $"CREATE DATABASE {this.DatabaseName} CHARACTER SET utf8mb4";
 
     /// <summary>Gets the settings for scripts that do not set them. They could contain dates like 0000-00-00.</summary>
@@ -39,7 +41,7 @@ internal sealed partial class RestoredMySqlScript(string connectionString, strin
     protected override DbConnection Connect(string? database) =>
         new MySqlConnection(this.GetConnectionString(database ?? string.Empty));
 
-    protected override SqlDatabase OpenDatabase() => new MySqlDatabase(this.GetConnectionString(this.DatabaseName));
+    protected override SqlDatabase OpenDatabase() => new MySqlDatabase(this.ConnectionString);
 
     private protected override Handling GetHandling(string header)
     {

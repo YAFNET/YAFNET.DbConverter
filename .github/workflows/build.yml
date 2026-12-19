@@ -87,8 +87,12 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '11.0.x'
+      # The SQL Server reads the backups itself.
+      - name: Copy the old forums to the SQL Server
+        run: docker cp tests/YAFNET.DbConverter.Tests/Snapshots ${{ job.services.mssql.id }}:/snapshots
       - name: Test
         env:
+          MSSQL_TEST_SNAPSHOTS: /snapshots
           MSSQL_TEST_CONNECTION: Data Source=localhost;User ID=sa;Password=Test-only-Passw0rd;TrustServerCertificate=True
           POSTGRESQL_TEST_CONNECTION: Server=localhost;User Id=postgres;Password=Test-only-Passw0rd
           MYSQL_TEST_CONNECTION: Server=127.0.0.1;Port=3307;User Id=root;Password=Test-only-Passw0rd

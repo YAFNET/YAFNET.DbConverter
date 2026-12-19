@@ -31,6 +31,15 @@ public interface ISourceDatabase : IDatabase
 }
 
 /// <summary>
+/// A source that is only a copy, so that it can be changed.
+/// </summary>
+public interface ITemporaryDatabase : ISourceDatabase
+{
+    /// <summary>Gets the connection string of the copy. It exists after the first use of the source.</summary>
+    string ConnectionString { get; }
+}
+
+/// <summary>
 /// A column of the source, and the column of the destination that gets its values.
 /// </summary>
 public sealed record ColumnPair(ColumnDefinition Source, ColumnDefinition Destination);

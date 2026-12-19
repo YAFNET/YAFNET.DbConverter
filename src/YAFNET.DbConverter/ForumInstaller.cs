@@ -3,9 +3,7 @@
 
 namespace YAF.DbConverter.UI;
 
-using System.Diagnostics;
-using System.Text;
-using System.Text.Json;
+using System.Globalization;
 
 using Microsoft.Data.Sqlite;
 
@@ -14,23 +12,34 @@ using Serilog;
 using YAF.DbConverter.Forum;
 
 /// <summary>
-/// Creates the tables of a new forum if the destination is empty. YAF.NET does this in a program of its own.
+/// Creates the tables of a new forum if the destination is empty.
 /// </summary>
 internal sealed class ForumInstaller(DatabaseType type, string location)
 {
-    private const string Unchanged = "The destination was not changed.";
-
-    private static readonly string Program = Path.Combine(
-        AppContext.BaseDirectory,
-        "forum",
-        OperatingSystem.IsWindows() ? "YAFNET.DbConverter.Forum.exe" : "YAFNET.DbConverter.Forum");
+    private static readonly string NewVersion = ForumVersion.Database.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Gets a text that tells what happened to the destination if the conversion fails.</summary>
-    public string DestinationState { get; private set; } = Unchanged;
+    public string DestinationState { get; private set; } = "The destination was not changed.";
 
     /// <summary>
-    /// Creates the tables with the prefix and the version of the source. Does nothing if the destination has tables, or
-    /// if the source is not a forum.
+    /// Returns a value indicating whether the destination needs a source with the version of a new forum.
+    /// </summary>
+    public bool NeedsNewVersion(CancellationToken cancellationToken)
+    {
+        if (this.IsMissing)
+        {
+            return true;
+        }
+
+        using var database = type.OpenSource(location);
+        var definition = database.ReadDefinition(cancellationToken);
+        return definition.Tables.Count == 0
+               || YafForum.Find(definition)?.ReadVersion(database, cancellationToken) == NewVersion;
+    }
+
+    /// <summary>
+    /// Creates the tables with the prefix of the source. Does nothing if the destination has tables, or if the source
+    /// is not a forum.
     /// </summary>
     public async Task InstallIfEmptyAsync(ISourceDatabase source, CancellationToken cancellationToken)
     {
@@ -42,17 +51,18 @@ internal sealed class ForumInstaller(DatabaseType type, string location)
             return;
         }
 
+        const string Error = "The new forum can't be created";
         if (temporaryFile == null)
         {
             this.DestinationState = "The new forum can be incomplete. Delete its tables from the destination before you try again.";
-            await this.RunAsync(request, cancellationToken);
+            await ForumProgram.RunAsync(request, Error, cancellationToken);
         }
         else
         {
             File.Delete(temporaryFile);
             try
             {
-                await this.RunAsync(request, cancellationToken);
+                await ForumProgram.RunAsync(request, Error, cancellationToken);
                 File.Move(temporaryFile, location, true);
             }
             finally
@@ -62,15 +72,24 @@ internal sealed class ForumInstaller(DatabaseType type, string location)
         }
 
         this.DestinationState = "The destination contains a new, empty forum now.";
-        Log.Information("A new forum with the database version {Version} was created", request.Version);
+        Log.Information("A new forum with the database version {Version:l} was created", NewVersion);
     }
 
-    private InstallRequest? CreateRequest(ISourceDatabase source, string? temporaryFile, CancellationToken cancellationToken)
+    private bool IsMissing => type.IsFile && !File.Exists(location);
+
+    private ForumRequest? CreateRequest(ISourceDatabase source, string? temporaryFile, CancellationToken cancellationToken)
     {
         var forum = YafForum.Find(source.ReadDefinition(cancellationToken));
         if (forum == null || !this.IsEmpty(cancellationToken))
         {
             return null;
+        }
+
+        var version = forum.ReadVersion(source, cancellationToken);
+        if (version != NewVersion)
+        {
+            throw new ConversionException(
+                $"The source forum has the database version {version ?? "unknown"}, but the new one would have {NewVersion}. Update the source forum to YAF.NET {ForumVersion.Name} first, or install the new forum yourself. If you select a backup file or a SQLite database as source, the converter can upgrade it from version {ForumVersion.OldestName} or newer.");
         }
 
         if (temporaryFile != null && !Directory.Exists(Path.GetDirectoryName(temporaryFile)))
@@ -81,65 +100,17 @@ internal sealed class ForumInstaller(DatabaseType type, string location)
         var connectionString = temporaryFile == null
                                    ? location
                                    : new SqliteConnectionStringBuilder { DataSource = temporaryFile }.ConnectionString;
-        return new InstallRequest(type.Name, connectionString, forum.Prefix, forum.ReadVersion(source, cancellationToken));
+        return new ForumRequest(false, type.Name, connectionString, forum.Prefix);
     }
 
     private bool IsEmpty(CancellationToken cancellationToken)
     {
-        if (type.IsFile && !File.Exists(location))
+        if (this.IsMissing)
         {
             return true;
         }
 
         using var database = type.OpenSource(location);
         return database.ReadDefinition(cancellationToken).Tables.Count == 0;
-    }
-
-    private async Task RunAsync(InstallRequest request, CancellationToken cancellationToken)
-    {
-        var start = new ProcessStartInfo(Program)
-        {
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
-        };
-
-        var folder = Directory.CreateTempSubdirectory("yaf_converter_").FullName;
-        using var process = Process.Start(start)!;
-        try
-        {
-            var message = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var details = process.StandardError.ReadToEndAsync(cancellationToken);
-
-            // Other characters than ASCII are escaped, so the encoding does not matter.
-            await process.StandardInput.WriteAsync(JsonSerializer.Serialize(request with { Folder = folder }));
-            process.StandardInput.Close();
-            await process.WaitForExitAsync(cancellationToken);
-
-            switch (process.ExitCode)
-            {
-                case ExitCodes.Success:
-                    return;
-                case ExitCodes.WrongVersion:
-                    this.DestinationState = Unchanged;
-                    throw new ConversionException(await message);
-                default:
-                    Log.Error("The new forum can't be created: {Details:l}", await details);
-                    throw new ConversionException($"The new forum can't be created: {await message}");
-            }
-        }
-        finally
-        {
-            if (!process.HasExited)
-            {
-                process.Kill();
-                await process.WaitForExitAsync(CancellationToken.None);
-            }
-
-            Directory.Delete(folder, true);
-        }
     }
 }

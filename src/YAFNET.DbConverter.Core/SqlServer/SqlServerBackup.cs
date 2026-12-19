@@ -59,7 +59,7 @@ internal sealed class SqlServerBackup : IDestinationDatabase
         this.name = newName;
         this.server.Execute($"ALTER DATABASE {SqlServerConnection.Quote(this.name)} SET RECOVERY SIMPLE");
 
-        this.database = this.server.OpenDatabase(this.name);
+        this.database = new SqlServerDatabase(this.server.GetConnectionString(this.name));
         this.database.Begin(isForum, warnings);
     }
 

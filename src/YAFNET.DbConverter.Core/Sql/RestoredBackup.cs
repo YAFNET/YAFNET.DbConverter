@@ -8,7 +8,7 @@ using YAF.DbConverter.Schema;
 /// <summary>
 /// Reads a backup file. Only a server can do this, so it is restored to a temporary database there.
 /// </summary>
-internal abstract class RestoredBackup : ISourceDatabase
+internal abstract class RestoredBackup : ITemporaryDatabase
 {
     private SqlDatabase? database;
 
@@ -20,6 +20,8 @@ internal abstract class RestoredBackup : ISourceDatabase
         this.FilePath = File.Exists(path) ? Path.GetFullPath(path) : path;
         this.Warnings = warnings;
     }
+
+    public abstract string ConnectionString { get; }
 
     protected string FilePath { get; }
 

@@ -10,7 +10,7 @@
     <AvaloniaResource Include="Assets\icon.ico" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="..\YAFNET.DbConverter.Forum\InstallRequest.cs" Link="InstallRequest.cs" />
+    <Compile Include="..\YAFNET.DbConverter.Forum\ForumRequest.cs" Link="ForumRequest.cs" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="YAFNET.DbConverter.Tests" />

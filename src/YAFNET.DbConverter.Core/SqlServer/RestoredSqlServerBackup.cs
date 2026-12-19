@@ -21,6 +21,8 @@ internal sealed class RestoredSqlServerBackup(string connectionString, string pa
 
     private bool isCreated;
 
+    public override string ConnectionString => this.server.GetConnectionString(this.DatabaseName);
+
     protected override SqlDatabase Restore(CancellationToken cancellationToken)
     {
         this.server.Open();
@@ -57,7 +59,7 @@ internal sealed class RestoredSqlServerBackup(string connectionString, string pa
                 "The backup was restored, but the user of the SQL Server has no access to its content. Use a user with the server role sysadmin.");
         }
 
-        return this.server.OpenDatabase(this.DatabaseName);
+        return new SqlServerDatabase(this.ConnectionString);
     }
 
     protected override void DropDatabase()

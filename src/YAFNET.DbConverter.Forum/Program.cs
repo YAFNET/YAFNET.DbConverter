@@ -24,8 +24,9 @@ using YAF.Core.Extensions;
 using YAF.Core.Services;
 using YAF.DbConverter.Forum;
 using YAF.Types.Interfaces;
+using YAF.Types.Models;
 
-// Creates the tables of an empty forum with YAF.NET itself. This is a program of its own, as YAF.NET needs other
+// Creates the tables of an empty forum, or upgrades an old one, with YAF.NET itself. This is a program of its own, as YAF.NET needs other
 // versions of some libraries than the converter, and only supports one forum per process. The request is read from the
 // standard input, as everyone can see the arguments of a process, but it contains a password.
 await using var output = new StreamWriter(Console.OpenStandardOutput());
@@ -36,28 +37,32 @@ Console.SetOut(TextWriter.Null);
 
 try
 {
-    var request = JsonSerializer.Deserialize<InstallRequest>(await Console.In.ReadToEndAsync())!;
+    var request = JsonSerializer.Deserialize<ForumRequest>(await Console.In.ReadToEndAsync())!;
     var (provider, factory) = GetProvider(request.Type);
     StartServices(request, provider, factory);
 
-    var info = BoardContext.Current.Get<BoardInfo>();
-    var version = info.AppVersion.ToString(CultureInfo.InvariantCulture);
-    if (request.Version != version)
+    var services = BoardContext.Current;
+    if (request.IsUpgrade)
     {
-        await output.WriteAsync(
-            $"The source forum has the database version {request.Version ?? "unknown"}, but the new one would have {version}. Update the source forum to YAF.NET {info.AppVersionName} first, or install the new forum yourself.");
-        return ExitCodes.WrongVersion;
+        await services.Get<UpgradeService>().UpgradeAsync();
+
+        // The upgrade of old versions renames the uploaded files, but they are not here.
+        var files = await services.GetRepository<Attachment>().CountAsync(attachment => attachment.FileData == null);
+        await output.WriteAsync(files.ToString(CultureInfo.InvariantCulture));
+    }
+    else
+    {
+        services.Get<InstallService>().InitializeDatabase();
     }
 
-    BoardContext.Current.Get<InstallService>().InitializeDatabase();
     SqliteConnection.ClearAllPools();
-    return ExitCodes.Success;
+    return 0;
 }
 catch (Exception ex)
 {
     await output.WriteAsync(ex.GetBaseException().Message);
     await errors.WriteAsync(ex.ToString());
-    return ExitCodes.Failure;
+    return 1;
 }
 
 static (string Name, DbProviderFactory Factory) GetProvider(string type) =>
@@ -71,12 +76,14 @@ static (string Name, DbProviderFactory Factory) GetProvider(string type) =>
     };
 
 // Like the start of the website, but without a web server.
-static void StartServices(InstallRequest request, string provider, DbProviderFactory factory)
+static void StartServices(ForumRequest request, string provider, DbProviderFactory factory)
 {
     const string Owner = "dbo";
     const int Timeout = 99999;
 
     var webRoot = Directory.CreateDirectory(Path.Combine(request.Folder, "wwwroot")).FullName;
+    CopyResources(webRoot);
+
     var builder = WebApplication.CreateBuilder(
         new WebApplicationOptions { ContentRootPath = request.Folder, WebRootPath = webRoot });
     builder.Configuration.AddInMemoryCollection(
@@ -107,4 +114,14 @@ static void StartServices(InstallRequest request, string provider, DbProviderFac
     Config.DatabaseObjectQualifier = request.Prefix;
     Config.DatabaseOwner = Owner;
     Config.SqlCommandTimeout = Timeout;
+}
+
+// The upgrade reads them, and silently skips some steps without them.
+static void CopyResources(string webRoot)
+{
+    var folder = Directory.CreateDirectory(Path.Combine(webRoot, "resources")).FullName;
+    foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "resources")))
+    {
+        File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
+    }
 }

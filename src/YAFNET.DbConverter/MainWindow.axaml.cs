@@ -11,6 +11,7 @@ using Avalonia.Threading;
 
 using Serilog;
 
+using YAF.DbConverter.Forum;
 using YAF.DbConverter.Schema;
 
 public partial class MainWindow : Window
@@ -151,11 +152,20 @@ public partial class MainWindow : Window
         var token = this.cancellation!.Token;
 
         // A backup is only restored once, for the selection and the conversion.
-        var from = await Task.Run(() => source.Type.OpenSource(source.Location, source.Server, warnings), token);
+        var original = await Task.Run(() => source.Type.OpenSource(source.Location, source.Server, warnings), token);
+        var upgrader = new ForumUpgrader(source.Type, source.Location, warnings);
         try
         {
             this.lblMessage.Text = source.Type.IsBackup ? "Restoring the backup file..." : "Reading the tables...";
-            var tables = await Task.Run(() => from.ReadDefinition(token).Tables, token);
+            await Task.Run(() => original.ReadDefinition(token), token);
+            var from = original;
+            if (await this.NeedsUpgradeAsync(upgrader, original, installer, token))
+            {
+                this.lblMessage.Text = "Upgrading a copy of the forum...";
+                from = await upgrader.UpgradeAsync(original, token);
+            }
+
+            this.lblMessage.Text = "Reading the tables...";
             IReadOnlySet<(string Schema, string Name)>? selection = null;
             if (installer != null)
             {
@@ -163,6 +173,7 @@ public partial class MainWindow : Window
             }
             else
             {
+                var tables = await Task.Run(() => from.ReadDefinition(token).Tables, token);
                 selection = await new TableSelectionDialog(tables).ShowDialog<IReadOnlySet<(string Schema, string Name)>?>(this);
                 if (selection == null)
                 {
@@ -175,8 +186,39 @@ public partial class MainWindow : Window
         finally
         {
             // Deleting a restored backup takes a moment.
-            await Task.Run(from.Dispose, CancellationToken.None);
+            await Task.Run(
+                () =>
+                {
+                    // Also deletes the restored backup if the copy can't be deleted.
+                    using (original)
+                    {
+                        upgrader.Dispose();
+                    }
+                },
+                CancellationToken.None);
         }
+    }
+
+    private async Task<bool> NeedsUpgradeAsync(
+        ForumUpgrader upgrader,
+        ISourceDatabase source,
+        ForumInstaller? installer,
+        CancellationToken token)
+    {
+        if (!await Task.Run(() => upgrader.CanUpgrade(source, token), token))
+        {
+            return false;
+        }
+
+        // New tables can have any version.
+        return installer == null
+                   ? await MessageDialog.Confirm(
+                         this,
+                         "Old forum",
+                         $"The source is a forum of an old version. The converter can upgrade a copy of it to YAF.NET {ForumVersion.Name} first. The source is not changed.",
+                         "Upgrade",
+                         "Keep the old version")
+                   : await Task.Run(() => installer.NeedsNewVersion(token), token);
     }
 
     private ConversionResult Convert(

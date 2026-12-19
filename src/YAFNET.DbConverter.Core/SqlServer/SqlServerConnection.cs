@@ -26,8 +26,8 @@ internal sealed class SqlServerConnection : IDisposable
 
     public void Open() => this.connection.Open();
 
-    public SqlServerDatabase OpenDatabase(string name) =>
-        new(new SqlConnectionStringBuilder(this.settings.ConnectionString) { InitialCatalog = name }.ConnectionString);
+    public string GetConnectionString(string database) =>
+        new SqlConnectionStringBuilder(this.settings.ConnectionString) { InitialCatalog = database }.ConnectionString;
 
     public void Execute(string sql, string? parameter = null, CancellationToken cancellationToken = default)
     {

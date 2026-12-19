@@ -12,6 +12,10 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <!-- From the folder wwwroot/resources of the website, as the packages do not contain them. -->
+    <None Include="resources\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- YAFNET uses older versions of these two, which have vulnerabilities. -->
     <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.16" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />

@@ -102,6 +102,43 @@ public sealed class LogTests(LogTests.Session session) : IClassFixture<LogTests.
     }
 
     [Fact]
+    public async Task Old_forum_is_upgraded_if_the_destination_is_empty()
+    {
+        UpgradeTests.ExtractDatabase(this.Source);
+
+        var log = await this.RunAsync(
+            async () =>
+            {
+                var window = this.Start(DatabaseType.Sqlite, this.Source, false);
+                Click((await WaitForAsync<MessageDialog>(window)).btnOk);
+                await CloseMessageAsync(window, "Conversion finished");
+            });
+
+        Assert.Contains("A copy of the source was upgraded from the database version 96 to 1007", log);
+        Assert.Equal("1007", this.ReadDestinationVersion());
+    }
+
+    [Theory]
+    [InlineData(true, "1007")]
+    [InlineData(false, "96")]
+    public async Task User_decides_about_the_upgrade_for_new_tables(bool isUpgraded, string version)
+    {
+        UpgradeTests.ExtractDatabase(this.Source);
+
+        await this.RunAsync(
+            async () =>
+            {
+                var window = this.Start(DatabaseType.Sqlite, this.Source, true);
+                var question = await WaitForAsync<MessageDialog>(window, "Old forum");
+                Click(isUpgraded ? question.btnOk : question.btnCancel);
+                Click((await WaitForAsync<TableSelectionDialog>(window)).btnOk);
+                await CloseMessageAsync(window, "Conversion finished");
+            });
+
+        Assert.Equal(version, this.ReadDestinationVersion());
+    }
+
+    [Fact]
     public async Task User_is_told_about_the_new_forum_if_the_conversion_fails()
     {
         Execute(this.Source, InstallTests.ForumSql);
@@ -235,6 +272,13 @@ public sealed class LogTests(LogTests.Session session) : IClassFixture<LogTests.
         var text = dialog.lblText.Text ?? string.Empty;
         Click(dialog.btnOk);
         return text;
+    }
+
+    private string? ReadDestinationVersion()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var destination = DatabaseType.Sqlite.OpenSource(this.Destination);
+        return YafForum.Find(destination.ReadDefinition(token))?.ReadVersion(destination, token);
     }
 
     private MainWindow Start(DatabaseType type, string location, bool isNew)

@@ -18,6 +18,8 @@ internal sealed partial class RestoredPostgreSqlScript(string connectionString, 
 {
     private readonly NpgsqlConnectionStringBuilder settings = new(connectionString) { Pooling = false };
 
+    public override string ConnectionString => this.GetConnectionString(this.DatabaseName);
+
     protected override string CreateDatabaseSql =>
         $"CREATE DATABASE {this.DatabaseName} ENCODING 'UTF8' TEMPLATE template0";
 
@@ -33,7 +35,7 @@ internal sealed partial class RestoredPostgreSqlScript(string connectionString, 
         new NpgsqlConnection(this.GetConnectionString(database ?? this.settings.Database ?? "postgres"));
 
     protected override SqlDatabase OpenDatabase() =>
-        new PostgreSqlDatabase(this.GetConnectionString(this.DatabaseName));
+        new PostgreSqlDatabase(this.ConnectionString);
 
     private protected override void CheckFormat(ScriptReader reader)
     {
