@@ -1,4 +1,4 @@
-# YAFNET.DbConverter
+# <img src="src/YAFNET.DbConverter/Assets/icon.svg" alt="" width="48" height="48" align="center"> YAFNET.DbConverter
 
 Moves a [YAF.NET](https://github.com/YAFNET/YAFNET) forum, or any other database, to a different type of database. Runs on Windows and Linux.
 
