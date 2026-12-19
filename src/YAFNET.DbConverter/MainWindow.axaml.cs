@@ -79,7 +79,7 @@ public partial class MainWindow : Window
             "Conversion from {Source} to {Destination} requested, {Mode}",
             source.Type.Name,
             destination.Type.Name,
-            isNew ? ConversionMode.CreateTables : ConversionMode.ReplaceData);
+            isNew ? nameof(ConversionMode.CreateTables) : nameof(ConversionMode.ReplaceData));
         try
         {
             if (await this.ConfirmAsync(destination, isNew) && await this.ConvertAsync(source, destination, isNew, warnings) is { } result)
@@ -192,10 +192,10 @@ public partial class MainWindow : Window
         var watch = Stopwatch.StartNew();
         var result = DatabaseConverter.Convert(source, to, options, this.ShowProgress, token);
         Log.Information(
-            "Conversion finished, {Rows} rows in {Tables} tables in {Duration}",
+            "Conversion finished, {Rows} rows in {Tables} tables in {Seconds:F1} seconds",
             result.Rows,
             result.Tables,
-            watch.Elapsed);
+            watch.Elapsed.TotalSeconds);
         return result;
     }
 

@@ -9,6 +9,9 @@
     <AvaloniaResource Include="Assets\icon.ico" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="YAFNET.DbConverter.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\YAFNET.DbConverter.Core\YAFNET.DbConverter.Core.csproj" />
   </ItemGroup>
   <ItemGroup>

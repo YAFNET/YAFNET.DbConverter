@@ -99,7 +99,7 @@ dotnet build
 dotnet test --project tests/YAFNET.DbConverter.Tests/YAFNET.DbConverter.Tests.csproj
 ```
 
-Tests are skipped if the environment variables they need are missing. On these servers the tests create temporary databases, and most tests need at least the SQL Server:
+`LogTests` uses the windows without a screen and needs no server. Other tests are skipped if the environment variables they need are missing. On these servers the tests create temporary databases, and most tests need at least the SQL Server:
 
 | Variable | Server |
 |---|---|

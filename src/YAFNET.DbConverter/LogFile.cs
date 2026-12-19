@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 
 using Serilog;
+using Serilog.Core;
 
 /// <summary>
 /// The log files, one per day. Never log a connection string, as it can contain a password.
@@ -28,15 +29,7 @@ internal static class LogFile
     /// </summary>
     public static void Open()
     {
-        Log.Logger = new LoggerConfiguration()
-            .WriteTo.File(
-                Path.Combine(Folder, "converter-.log"),
-                formatProvider: CultureInfo.InvariantCulture,
-                rollingInterval: RollingInterval.Day,
-                rollOnFileSizeLimit: true,
-                fileSizeLimitBytes: MaxFileSize,
-                retainedFileCountLimit: MaxFiles)
-            .CreateLogger();
+        Log.Logger = CreateLogger(Folder);
 
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             {
@@ -51,6 +44,17 @@ internal static class LogFile
             RuntimeInformation.OSDescription,
             RuntimeInformation.FrameworkDescription);
     }
+
+    public static Logger CreateLogger(string folder) =>
+        new LoggerConfiguration()
+            .WriteTo.File(
+                Path.Combine(folder, "converter-.log"),
+                formatProvider: CultureInfo.InvariantCulture,
+                rollingInterval: RollingInterval.Day,
+                rollOnFileSizeLimit: true,
+                fileSizeLimitBytes: MaxFileSize,
+                retainedFileCountLimit: MaxFiles)
+            .CreateLogger();
 
     /// <summary>
     /// Writes why a conversion failed.
