@@ -71,6 +71,37 @@ public sealed class UpgradeTests : IDisposable
     }
 
     /// <summary>
+    /// Databases that were created by SQL Server 2008 keep its compatibility level on newer servers.
+    /// </summary>
+    [Fact]
+    public async Task Sql_server_backup_with_an_old_compatibility_level_is_upgraded()
+    {
+        var server = GetVariable("MSSQL_TEST_CONNECTION");
+        var path = Path.Combine(this.folder, "old.db");
+        ExtractDatabase(path);
+        using var old = new TestDatabase(Server.SqlServer);
+        using (var from = DatabaseType.Sqlite.OpenSource(path))
+        using (var to = old.Type.OpenDestination(old.Location, ConversionMode.CreateTables))
+        {
+            DatabaseConverter.Convert(from, to, new ConversionOptions(ConversionMode.CreateTables), cancellationToken: TestContext.Current.CancellationToken);
+        }
+
+        var file = $"{old.Name}.bak";
+        old.Execute($"ALTER DATABASE {old.Name} SET COMPATIBILITY_LEVEL = 100; BACKUP DATABASE {old.Name} TO DISK = '{file}'");
+        var backupPath = old.Query($"SELECT TOP 1 physical_device_name FROM msdb.dbo.backupmediafamily WHERE physical_device_name LIKE '%{file}'");
+        try
+        {
+            await this.MoveAsync(DatabaseType.SqlServerBackup, backupPath, server);
+
+            this.AssertForum("UpgradeAdmin", "UpgradeUser", "A reply of the user before the upgrade.");
+        }
+        finally
+        {
+            old.Execute($"EXEC master.sys.xp_delete_files '{backupPath}'");
+        }
+    }
+
+    /// <summary>
     /// The second script is from MariaDB.
     /// </summary>
     [Theory]
@@ -96,7 +127,7 @@ public sealed class UpgradeTests : IDisposable
 
     private void AssertForum(string admin, string user, string message)
     {
-        Assert.Equal("1007", this.result.Query("SELECT Value FROM yaf_Registry WHERE Name = 'version'"));
+        Assert.Equal("1008", this.result.Query("SELECT Value FROM yaf_Registry WHERE Name = 'version'"));
         foreach (var name in new[] { admin, user })
         {
             // Every user can still log in, and is a member of a role.

@@ -18,7 +18,7 @@ public sealed class InstallTests : IDisposable
         CREATE TABLE abc_Topic(TopicID INTEGER PRIMARY KEY);
         CREATE TABLE abc_Message(MessageID INTEGER PRIMARY KEY);
         CREATE TABLE abc_AccessMask(AccessMaskID INTEGER PRIMARY KEY);
-        INSERT INTO abc_Registry VALUES (1, 'version', '1007', NULL);
+        INSERT INTO abc_Registry VALUES (1, 'version', '1008', NULL);
         INSERT INTO abc_Board VALUES (5, 'Grüße', NULL)
         """;
 
@@ -46,7 +46,7 @@ public sealed class InstallTests : IDisposable
 
         await this.InstallAsync(destination);
 
-        Assert.Equal("version|1007", destination.Query("SELECT \"Name\", \"Value\" FROM \"abc_Registry\""));
+        Assert.Equal("version|1008", destination.Query("SELECT \"Name\", \"Value\" FROM \"abc_Registry\""));
         Assert.Equal("0", destination.Query("SELECT count(*) FROM \"abc_vaccess\""));
 
         // A source with all tables, so that every column of the new forum gets a value.
@@ -69,7 +69,7 @@ public sealed class InstallTests : IDisposable
         var error = await Assert.ThrowsAsync<ConversionException>(() => this.InstallAsync(destination));
 
         Assert.Contains("database version 1000", error.Message);
-        Assert.Contains("1007", error.Message);
+        Assert.Contains("1008", error.Message);
         AssertNoFiles(destination);
     }
 
