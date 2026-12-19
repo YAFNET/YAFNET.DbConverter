@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>YAF.DbConverter.Forum</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- Only the native libraries of one system, as the program is copied to the folder of the converter. -->
+    <UseCurrentRuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">true</UseCurrentRuntimeIdentifier>
+    <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- YAFNET uses older versions of these two, which have vulnerabilities. -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="YAFNET.Core" Version="4.1.1" />
+    <PackageReference Include="YAFNET.Data.MySql" Version="4.1.1" />
+    <PackageReference Include="YAFNET.Data.PostgreSQL" Version="4.1.1" />
+    <PackageReference Include="YAFNET.Data.Sqlite.Data" Version="4.1.1" />
+    <PackageReference Include="YAFNET.Data.SqlServer" Version="4.1.1" />
+  </ItemGroup>
+</Project>

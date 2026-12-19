@@ -13,18 +13,20 @@ Each of them can be the source and the destination.
 
 ## Move a forum
 
-1. Update the forum to the version of YAF.NET you want to use. Source and destination must have the same version.
-2. Install a new, empty forum with the new type of database. Use the same table prefix (`DatabaseObjectQualifier`).
-3. Stop both forums.
-4. Start the converter, select both databases and "Replace the data of existing tables".
+1. Update the old forum to YAF.NET 4.1.1, and stop it.
+2. Create an empty database on the new server. This is not needed for SQLite.
+3. Start the converter, select both databases and "Replace the data of existing tables". The converter creates a new forum in the empty database, and fills it.
+4. Set up the website of YAF.NET 4.1.1 or newer for the new type of database. Enter the connection string, and the same table prefix (`DatabaseObjectQualifier`) as before.
 5. Copy the uploaded files (`wwwroot/uploads`), as they are not in the database.
 6. Start the new forum, and log in with a user of the old one.
 
-The tables are created by YAF.NET itself, so they are the same as in any other forum. If something fails or is cancelled, the destination stays as it was.
+To use another version of YAF.NET, install the new forum yourself before step 3, with the same version and table prefix as the old one. Stop it during the conversion.
+
+The tables are created by YAF.NET itself, so they are the same as in any other forum. If something fails or is cancelled, the destination stays as it was, or contains a new, empty forum.
 
 ### Without a connection to the new server
 
-Select a backup file as destination, and restore it on the server yourself. It contains the whole forum with all tables and views, so no forum has to be installed first. Steps 1, 3 and 5 are the same as above.
+Select a backup file as destination, and restore it on the server yourself. It contains the whole forum with all tables and views, so no forum has to be installed first. The old forum is stopped, and the uploaded files are copied, as above.
 
 | File | Restore |
 |---|---|
@@ -94,12 +96,14 @@ Connection strings are not logged, but the error messages of the databases can c
 
 The .NET 11 SDK is needed. `YAFNET.DbConverter.Core` contains the conversion: each type of database is a class derived from `SqlDatabase`, which knows nothing about the others. `SqlScript` and `SqlServerBackup` write the backup files, the classes derived from `RestoredBackup` read them. `DatabaseType` lists them all for the user interface.
 
+`YAFNET.DbConverter.Forum` creates new forums with the packages of YAF.NET. It is a program of its own in the folder `forum`, as it needs other versions of some libraries than the user interface. The version of these packages is the one of the new forums: if it changes, also change it in the steps above.
+
 ```sh
 dotnet build
 dotnet test --project tests/YAFNET.DbConverter.Tests/YAFNET.DbConverter.Tests.csproj
 ```
 
-`LogTests` uses the windows without a screen and needs no server. Other tests are skipped if the environment variables they need are missing. On these servers the tests create temporary databases, and most tests need at least the SQL Server:
+`LogTests` uses the windows without a screen and needs no server, like the tests with SQLite in `InstallTests`. Other tests are skipped if the environment variables they need are missing. On these servers the tests create temporary databases, and most tests need at least the SQL Server:
 
 | Variable | Server |
 |---|---|

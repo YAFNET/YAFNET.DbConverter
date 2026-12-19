@@ -3,16 +3,21 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>YAF.DbConverter.UI</RootNamespace>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
+    <ForumProject>..\YAFNET.DbConverter.Forum\YAFNET.DbConverter.Forum.csproj</ForumProject>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\icon.ico" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\YAFNET.DbConverter.Forum\InstallRequest.cs" Link="InstallRequest.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="YAFNET.DbConverter.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\YAFNET.DbConverter.Core\YAFNET.DbConverter.Core.csproj" />
+    <ProjectReference Include="$(ForumProject)" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.2" />
@@ -26,4 +31,17 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
   </ItemGroup>
+  <!-- Copies the program that creates new forums to a folder of its own, as it needs other versions of some libraries. -->
+  <Target Name="AddForumProgram" BeforeTargets="AssignTargetPaths">
+    <MSBuild Projects="$(ForumProject)" Targets="Build;GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="ForumProgram" />
+    </MSBuild>
+    <PropertyGroup>
+      <ForumFolder>@(ForumProgram->'%(RootDir)%(Directory)'->Distinct())</ForumFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <ForumFile Include="$(ForumFolder)**\*" />
+      <None Include="@(ForumFile)" Link="forum\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>

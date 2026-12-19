@@ -73,6 +73,53 @@ public sealed class LogTests(LogTests.Session session) : IClassFixture<LogTests.
     }
 
     [Fact]
+    public async Task New_forum_is_created_and_filled()
+    {
+        var small = Path.Combine(this.folder, "small.db");
+        Execute(small, InstallTests.ForumSql);
+        using (var forum = DatabaseType.Sqlite.OpenSource(small))
+        {
+            await new ForumInstaller(DatabaseType.Sqlite, this.Source).InstallIfEmptyAsync(
+                forum,
+                TestContext.Current.CancellationToken);
+        }
+
+        Execute(this.Source, "INSERT INTO abc_Board(BoardID, Name) VALUES (5, 'Forum')");
+
+        var log = await this.RunAsync(
+            async () =>
+            {
+                var window = this.Start(DatabaseType.Sqlite, this.Source, false);
+                Click((await WaitForAsync<MessageDialog>(window)).btnOk);
+                await CloseMessageAsync(window, "Conversion finished");
+            });
+
+        Assert.Contains("[INF] A new forum with the database version 1007 was created", log);
+        using var destination = DatabaseType.Sqlite.OpenSource(this.Destination);
+        Assert.Equal(
+            1,
+            destination.ReadDefinition(TestContext.Current.CancellationToken).Tables.Single(table => table.Name == "abc_Board").RowCount);
+    }
+
+    [Fact]
+    public async Task User_is_told_about_the_new_forum_if_the_conversion_fails()
+    {
+        Execute(this.Source, InstallTests.ForumSql);
+
+        var text = string.Empty;
+        await this.RunAsync(
+            async () =>
+            {
+                var window = this.Start(DatabaseType.Sqlite, this.Source, false);
+                Click((await WaitForAsync<MessageDialog>(window)).btnOk);
+                text = await CloseMessageAsync(window, "Conversion failed");
+            });
+
+        Assert.Contains("The destination contains a new, empty forum now.", text);
+        Assert.DoesNotContain("not changed", text);
+    }
+
+    [Fact]
     public async Task Failed_conversion_is_logged_with_its_stack_trace()
     {
         var text = string.Empty;

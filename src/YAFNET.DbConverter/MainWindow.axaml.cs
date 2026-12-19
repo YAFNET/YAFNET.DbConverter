@@ -56,11 +56,6 @@ public partial class MainWindow : Window
                                   : "The server creates the backup. It can be restored on the same or a newer version of SQL Server.";
     }
 
-    private void Mode_Changed(object? sender, RoutedEventArgs e)
-    {
-        this.inpDestination.AllowsNewFile = this.rbtReplace.IsChecked != true;
-    }
-
     private void Cancel_Click(object? sender, RoutedEventArgs e)
     {
         this.cancellation?.Cancel();
@@ -72,6 +67,7 @@ public partial class MainWindow : Window
         var destination = new Database(this.inpDestination.Type, this.inpDestination.Location, this.inpDestination.Server);
         var isNew = destination.Type.IsBackup || this.rbtCreate.IsChecked == true;
 
+        var installer = new ForumInstaller(destination.Type, destination.Location);
         var warnings = new List<string>();
         var (title, text) = ("Conversion failed", string.Empty);
         this.SetBusy(true);
@@ -82,7 +78,7 @@ public partial class MainWindow : Window
             isNew ? nameof(ConversionMode.CreateTables) : nameof(ConversionMode.ReplaceData));
         try
         {
-            if (await this.ConfirmAsync(destination, isNew) && await this.ConvertAsync(source, destination, isNew, warnings) is { } result)
+            if (await this.ConfirmAsync(destination, isNew) && await this.ConvertAsync(source, destination, isNew ? null : installer, warnings) is { } result)
             {
                 (title, text) = ("Conversion finished", $"{result.Rows:N0} rows in {result.Tables} tables were converted.");
                 warnings.AddRange(result.Warnings);
@@ -91,7 +87,7 @@ public partial class MainWindow : Window
         catch (OperationCanceledException ex)
         {
             Log.Information(ex, "Conversion cancelled");
-            (title, text) = ("Conversion cancelled", "The conversion was cancelled. The destination was not changed.");
+            (title, text) = ("Conversion cancelled", $"The conversion was cancelled. {installer.DestinationState}");
         }
         catch (Exception ex)
         {
@@ -100,7 +96,7 @@ public partial class MainWindow : Window
             // On Linux only the inner exception tells that the server certificate was rejected.
             var cause = ex.GetBaseException().Message;
             text = ex.Message.Contains(cause) ? ex.Message : $"{ex.Message}\n\n{cause}";
-            text += "\n\nThe destination was not changed.";
+            text += $"\n\n{installer.DestinationState}";
             text += $"\n\nDetails are in the log files in {LogFile.Folder}. They can contain data of the database, so check them before you share them.";
         }
 
@@ -133,7 +129,7 @@ public partial class MainWindow : Window
             return MessageDialog.Confirm(
                 this,
                 "Replace data",
-                $"All rows in the tables of {name} will be replaced by the rows of the source.\n\nStop the forum first, and make a backup if you still need the data.",
+                $"All rows in the tables of {name} will be replaced by the rows of the source. If there are no tables yet, a new forum is created first.\n\nStop the forum first, and make a backup if you still need the data.",
                 "Replace data");
         }
 
@@ -145,10 +141,11 @@ public partial class MainWindow : Window
     /// <summary>
     /// Converts the tables, null if the user selects none.
     /// </summary>
+    /// <param name="installer">Creates missing tables of a forum, null to create new tables like those of the source.</param>
     private async Task<ConversionResult?> ConvertAsync(
         Database source,
         Database destination,
-        bool isNew,
+        ForumInstaller? installer,
         List<string> warnings)
     {
         var token = this.cancellation!.Token;
@@ -159,12 +156,18 @@ public partial class MainWindow : Window
         {
             this.lblMessage.Text = source.Type.IsBackup ? "Restoring the backup file..." : "Reading the tables...";
             var tables = await Task.Run(() => from.ReadDefinition(token).Tables, token);
-            var selection = isNew
-                                ? await new TableSelectionDialog(tables).ShowDialog<IReadOnlySet<(string Schema, string Name)>?>(this)
-                                : null;
-            if (isNew && selection == null)
+            IReadOnlySet<(string Schema, string Name)>? selection = null;
+            if (installer != null)
             {
-                return null;
+                await installer.InstallIfEmptyAsync(from, token);
+            }
+            else
+            {
+                selection = await new TableSelectionDialog(tables).ShowDialog<IReadOnlySet<(string Schema, string Name)>?>(this);
+                if (selection == null)
+                {
+                    return null;
+                }
             }
 
             return await Task.Run(() => this.Convert(from, destination, selection, token), token);

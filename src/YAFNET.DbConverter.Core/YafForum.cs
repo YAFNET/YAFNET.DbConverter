@@ -97,13 +97,14 @@ public sealed class YafForum
 
     private readonly TableDefinition registry;
 
-    private readonly string prefix;
-
     private YafForum(TableDefinition registry, string prefix)
     {
         this.registry = registry;
-        this.prefix = prefix;
+        this.Prefix = prefix;
     }
+
+    /// <summary>Gets the start of the names of the tables.</summary>
+    public string Prefix { get; }
 
     private static string NoRights => string.Join(", ", Rights.Select(right => $"0 AS [{right}]"));
 
@@ -138,7 +139,7 @@ public sealed class YafForum
     /// Returns a value indicating whether the table belongs to the forum.
     /// </summary>
     public bool Contains(TableDefinition table) =>
-        table.Schema == this.registry.Schema && table.Name.StartsWith(this.prefix, StringComparison.OrdinalIgnoreCase);
+        table.Schema == this.registry.Schema && table.Name.StartsWith(this.Prefix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Gets the views of the forum, none if some of their tables are missing.
@@ -148,7 +149,7 @@ public sealed class YafForum
         var schema = this.registry.Schema;
         var names = ViewTables.Select(
             name => tables.FirstOrDefault(
-                table => table.Schema == schema && table.Name.Equals(this.prefix + name, StringComparison.OrdinalIgnoreCase))?.Name).ToList();
+                table => table.Schema == schema && table.Name.Equals(this.Prefix + name, StringComparison.OrdinalIgnoreCase))?.Name).ToList();
         if (names.Contains(null))
         {
             return [];
@@ -161,7 +162,7 @@ public sealed class YafForum
                 var sql = ViewTables.Zip(names).Aggregate(
                     view.Sql.ReplaceLineEndings("\n"),
                     (text, table) => text.Replace($"[.{table.First}]", $"[{table.Second}]"));
-                return new ViewDefinition(schema, this.prefix + view.Name, sql.Replace("[.", $"[{this.prefix}"));
+                return new ViewDefinition(schema, this.Prefix + view.Name, sql.Replace("[.", $"[{this.Prefix}"));
             })
         ];
     }

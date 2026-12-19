@@ -41,9 +41,6 @@ public partial class DatabaseInput : UserControl
     /// <summary>Gets or sets a value indicating whether this is the destination instead of the source.</summary>
     public bool IsDestination { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether a file that does not exist yet can be selected.</summary>
-    public bool AllowsNewFile { get; set; }
-
     private DatabaseType? ServerType => this.IsDestination ? this.Type.DestinationServer : this.Type.SourceServer;
 
     private void Type_Changed(object? sender, SelectionChangedEventArgs e)
@@ -117,11 +114,15 @@ public partial class DatabaseInput : UserControl
             new("All files") { Patterns = ["*"] }
         ];
 
-        var file = this.AllowsNewFile || (this.IsDestination && this.Type.IsBackup)
+        var file = this.IsDestination
                        ? await storage.SaveFilePickerAsync(
                              new FilePickerSaveOptions 
                              {
-                                 DefaultExtension = this.Type.FileExtensions[0].TrimStart('.'), FileTypeChoices = types
+                                 DefaultExtension = this.Type.FileExtensions[0].TrimStart('.'),
+                                 FileTypeChoices = types,
+
+                                 // The main window asks before it changes a file.
+                                 ShowOverwritePrompt = false
                              })
                        : (await storage.OpenFilePickerAsync(
                               new FilePickerOpenOptions { FileTypeFilter = types })).FirstOrDefault();
