@@ -3,9 +3,13 @@
 
 namespace YAF.DbConverter.UI;
 
+using System.Diagnostics;
+
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+
+using Serilog;
 
 using YAF.DbConverter.Schema;
 
@@ -71,6 +75,11 @@ public partial class MainWindow : Window
         var warnings = new List<string>();
         var (title, text) = ("Conversion failed", string.Empty);
         this.SetBusy(true);
+        Log.Information(
+            "Conversion from {Source} to {Destination} requested, {Mode}",
+            source.Type.Name,
+            destination.Type.Name,
+            isNew ? ConversionMode.CreateTables : ConversionMode.ReplaceData);
         try
         {
             if (await this.ConfirmAsync(destination, isNew) && await this.ConvertAsync(source, destination, isNew, warnings) is { } result)
@@ -79,21 +88,30 @@ public partial class MainWindow : Window
                 warnings.AddRange(result.Warnings);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException ex)
         {
+            Log.Information(ex, "Conversion cancelled");
             (title, text) = ("Conversion cancelled", "The conversion was cancelled. The destination was not changed.");
         }
         catch (Exception ex)
         {
+            LogFile.WriteFailure(ex);
+
             // On Linux only the inner exception tells that the server certificate was rejected.
             var cause = ex.GetBaseException().Message;
             text = ex.Message.Contains(cause) ? ex.Message : $"{ex.Message}\n\n{cause}";
             text += "\n\nThe destination was not changed.";
+            text += $"\n\nDetails are in the log files in {LogFile.Folder}. They can contain data of the database, so check them before you share them.";
         }
 
         if (warnings.Count > 0)
         {
-            text += $"\n\nNot everything could be converted exactly:{string.Concat(warnings.Select(warning => $"\n- {warning}"))}";
+            foreach (var warning in warnings)
+            {
+                Log.Warning("{Warning:l}", warning);
+            }
+
+            text += $"\n\nNot everything could be converted exactly:{string.Concat(warnings.Select(item => $"\n- {item}"))}";
         }
 
         this.SetBusy(false);
@@ -171,7 +189,14 @@ public partial class MainWindow : Window
         };
 
         using var to = destination.Type.OpenDestination(destination.Location, mode, destination.Server);
-        return DatabaseConverter.Convert(source, to, options, this.ShowProgress, token);
+        var watch = Stopwatch.StartNew();
+        var result = DatabaseConverter.Convert(source, to, options, this.ShowProgress, token);
+        Log.Information(
+            "Conversion finished, {Rows} rows in {Tables} tables in {Duration}",
+            result.Rows,
+            result.Tables,
+            watch.Elapsed);
+        return result;
     }
 
     private void ShowProgress(ConversionProgress progress)

@@ -81,6 +81,15 @@ Some differences between the databases remain:
 - PostgreSQL compares texts with regard to upper and lower case, the others usually do not.
 - Characters that do not exist in the code page of a `varchar` column of SQL Server are replaced by the server. Columns created by the converter use `nvarchar`.
 
+## Log files
+
+If something goes wrong, the details are in the log files of the last days:
+
+- Windows: `%LocalAppData%\YAFNET.DbConverter\logs`
+- Linux: `~/.local/share/YAFNET.DbConverter/logs`
+
+Connection strings are not logged, but the error messages of the databases can contain names of servers and users, or values of a row. Check the file before you attach it to a public issue.
+
 ## Development
 
 The .NET 11 SDK is needed. `YAFNET.DbConverter.Core` contains the conversion: each type of database is a class derived from `SqlDatabase`, which knows nothing about the others. `SqlScript` and `SqlServerBackup` write the backup files, the classes derived from `RestoredBackup` read them. `DatabaseType` lists them all for the user interface.

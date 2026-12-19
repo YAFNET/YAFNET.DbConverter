@@ -7,6 +7,8 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 
+using Serilog;
+
 /// <summary>
 /// The input of a database: its type, and the connection string or file.
 /// </summary>
@@ -102,6 +104,7 @@ public partial class DatabaseInput : UserControl
         }
         catch (Exception ex)
         {
+            Log.Error(ex, "The selection of a database of type {Type} failed", this.Type.Name);
             await MessageDialog.Show(window, "Database not selected", ex.Message);
         }
     }

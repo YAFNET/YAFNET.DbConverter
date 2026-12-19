@@ -8,6 +8,8 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 
+using Serilog;
+
 /// <summary>
 /// Creates a connection string. The result is null if the dialog was cancelled.
 /// </summary>
@@ -72,6 +74,7 @@ public partial class ConnectionDialog : Window
         }
         catch (Exception ex)
         {
+            Log.Error(ex, "The connection to {Type} failed", this.type.Name);
             var cause = ex.GetBaseException().Message;
             await MessageDialog.Show(
                 this,

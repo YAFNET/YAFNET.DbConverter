@@ -347,7 +347,8 @@ public sealed class DatabaseType
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException or KeyNotFoundException)
         {
-            throw new ConversionException($"The connection string is not valid: {ex.Message}", ex);
+            // With an unquoted semicolon in the password, the message contains the rest of it.
+            throw new ConversionException($"The connection string is not valid: {ex.Message}", ex) { IsConfidential = true };
         }
     }
 }

@@ -5,10 +5,17 @@ namespace YAF.DbConverter.UI;
 
 using Avalonia;
 
+using Serilog;
+
 internal static class Program
 {
     [STAThread]
-    private static void Main(string[] args) => BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    private static void Main(string[] args)
+    {
+        LogFile.Open();
+        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        Log.CloseAndFlush();
+    }
 
     /// <summary>
     /// Configures Avalonia. The XAML previewer also looks for this method.

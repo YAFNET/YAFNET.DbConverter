@@ -28,7 +28,13 @@ public sealed record ConversionResult(int Tables, long Rows, IReadOnlyList<strin
 /// A problem that the user has to solve before the conversion is possible.
 /// </summary>
 public sealed class ConversionException(string message, Exception? innerException = null)
-    : Exception(message, innerException);
+    : Exception(message, innerException)
+{
+    /// <summary>
+    /// Gets a value indicating whether the message can contain a part of a connection string, even of its password.
+    /// </summary>
+    public bool IsConfidential { get; init; }
+}
 
 /// <summary>
 /// Copies a database to another one.
