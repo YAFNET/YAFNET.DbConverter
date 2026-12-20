@@ -44,11 +44,6 @@ try
     var services = BoardContext.Current;
     if (request.IsUpgrade)
     {
-        if (factory is SqlClientFactory)
-        {
-            await RaiseCompatibilityLevelAsync(request.ConnectionString);
-        }
-
         await services.Get<UpgradeService>().UpgradeAsync();
 
         // The upgrade of old versions renames the uploaded files, but they are not here.
@@ -68,28 +63,6 @@ catch (Exception ex)
     await output.WriteAsync(ex.GetBaseException().Message);
     await errors.WriteAsync(ex.ToString());
     return 1;
-}
-
-// The upgrade to YAF.NET 4.2.0 uses STRING_AGG ... WITHIN GROUP, which needs SQL Server 2017, and not the level of SQL Server 2008
-// that old databases keep. The database is only a temporary copy.
-static async Task RaiseCompatibilityLevelAsync(string connectionString)
-{
-    const int SqlServer2017 = 14;
-
-    await using var connection = new SqlConnection(connectionString);
-    await connection.OpenAsync();
-    if (int.Parse(connection.ServerVersion.Split('.')[0], CultureInfo.InvariantCulture) < SqlServer2017)
-    {
-        throw new NotSupportedException("The upgrade needs SQL Server 2017 or newer. Use another server to read the backup file, such as SQL Server Express LocalDB.");
-    }
-
-    await using var command = connection.CreateCommand();
-    command.CommandText =
-        """
-        IF (SELECT compatibility_level FROM sys.databases WHERE database_id = DB_ID()) < 110
-            ALTER DATABASE CURRENT SET COMPATIBILITY_LEVEL = 140
-        """;
-    await command.ExecuteNonQueryAsync();
 }
 
 static (string Name, DbProviderFactory Factory) GetProvider(string type) =>

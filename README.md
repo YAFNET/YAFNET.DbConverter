@@ -16,7 +16,7 @@ Each of them can be the source and the destination.
 1. Stop the old forum. If it is older than YAF.NET 4.2.0, update it first, or let the converter [upgrade a copy](#upgrade-an-old-forum).
 2. Create an empty database on the new server. This is not needed for SQLite.
 3. Start the converter, select both databases and "Replace the data of existing tables". The converter creates a new forum in the empty database, and fills it.
-4. Set up the website of YAF.NET 4.2.0 or newer for the new type of database. Enter the connection string, and the same table prefix (`DatabaseObjectQualifier`) as before.
+4. Set up the website of YAF.NET 4.2.1 or newer for the new type of database. Enter the connection string, and the same table prefix (`DatabaseObjectQualifier`) as before.
 5. Copy the uploaded files (`wwwroot/uploads`), as they are not in the database.
 6. Start the new forum, and log in with a user of the old one.
 
@@ -59,11 +59,10 @@ Select the backup file as source. Only a server can read it, so the converter al
 
 ### Upgrade an old forum
 
-The converter can upgrade forums from YAF.NET 1.9.6 or newer to 4.2.0. It only does this with a copy, the source is never changed. So the source must be a backup file, which is restored to a temporary database, or a SQLite database. For a forum on a server, create a backup file as described above.
+The converter can upgrade forums from YAF.NET 1.9.6 or newer to 4.2.1. It only does this with a copy, the source is never changed. So the source must be a backup file, which is restored to a temporary database, or a SQLite database. For a forum on a server, create a backup file as described above.
 
 - With "Replace the data of existing tables" the copy is upgraded if the destination is empty or has the new version. For new tables and backup files the converter asks.
 - The upgrade of forums older than YAF.NET 3.0 changes the names of the uploaded files, but the converter only has the database. If attachments are stored as files, it shows how to rename them in the folder `uploads`.
-- For a backup of SQL Server the upgrade needs SQL Server 2017 or newer, as YAF.NET 4.2.0 can't upgrade databases on older ones.
 - The converter can't upgrade forums older than 1.9.6.
 
 ### MySQL and MariaDB

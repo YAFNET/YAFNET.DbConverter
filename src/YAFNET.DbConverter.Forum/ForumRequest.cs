@@ -21,7 +21,7 @@ internal sealed record ForumRequest(bool IsUpgrade, string Type, string Connecti
 /// </summary>
 internal static class ForumVersion
 {
-    public const string Name = "4.2.0";
+    public const string Name = "4.2.1";
 
     /// <summary>The version of the tables.</summary>
     public const int Database = 1008;

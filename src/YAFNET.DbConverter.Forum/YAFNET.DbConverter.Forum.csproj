@@ -23,10 +23,10 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="YAFNET.Core" Version="4.2.0" />
-    <PackageReference Include="YAFNET.Data.MySql" Version="4.2.0" />
-    <PackageReference Include="YAFNET.Data.PostgreSQL" Version="4.2.0" />
-    <PackageReference Include="YAFNET.Data.Sqlite.Data" Version="4.2.0" />
-    <PackageReference Include="YAFNET.Data.SqlServer" Version="4.2.0" />
+    <PackageReference Include="YAFNET.Core" Version="4.2.1" />
+    <PackageReference Include="YAFNET.Data.MySql" Version="4.2.1" />
+    <PackageReference Include="YAFNET.Data.PostgreSQL" Version="4.2.1" />
+    <PackageReference Include="YAFNET.Data.Sqlite.Data" Version="4.2.1" />
+    <PackageReference Include="YAFNET.Data.SqlServer" Version="4.2.1" />
   </ItemGroup>
 </Project>
