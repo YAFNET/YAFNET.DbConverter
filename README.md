@@ -20,6 +20,8 @@ Each of them can be the source and the destination.
 5. Copy the uploaded files (`wwwroot/uploads`), as they are not in the database.
 6. Start the new forum, and log in with a user of the old one.
 
+Only the tables of the forum are moved this way. If the database also contains other tables, the converter lists them at the end as not converted. To move them too, select "Create new tables" in step 3, which shows all tables to choose from.
+
 To use another version of YAF.NET, install the new forum yourself before step 3, with the same version and table prefix as the old one. Stop it during the conversion.
 
 The tables are created by YAF.NET itself, so they are the same as in any other forum. If something fails or is cancelled, the destination stays as it was, or contains a new, empty forum.
