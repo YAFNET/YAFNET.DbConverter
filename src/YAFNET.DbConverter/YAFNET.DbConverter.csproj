@@ -10,6 +10,9 @@
     <AvaloniaResource Include="Assets\icon.ico" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="..\..\LICENSE.md;..\..\NOTICE" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Compile Include="..\YAFNET.DbConverter.Forum\ForumRequest.cs" Link="ForumRequest.cs" />
   </ItemGroup>
   <ItemGroup>

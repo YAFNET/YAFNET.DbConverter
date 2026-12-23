@@ -1,0 +1,97 @@
+YAFNET.DbConverter
+Copyright (C) 2026 Ingo Herbote
+https://www.yetanotherforum.net/
+
+YAFNET.DbConverter is licensed under the Apache License, Version 2.0 (see LICENSE.md).
+
+===============================================================================
+Third-party components
+===============================================================================
+
+The released program includes the .NET runtime and the libraries listed below. They
+stay under their own licenses. The components that are part of the YAF.NET
+libraries are listed in the NOTICE file of YAF.NET:
+https://github.com/YAFNET/YAFNET/blob/master/NOTICE
+
+MIT License:
+
+  .NET, ASP.NET Core, Microsoft.Data.SqlClient, Microsoft.Data.Sqlite and the other
+  Microsoft.* and System.* libraries       Copyright (c) .NET Foundation, Microsoft Corporation
+  SkiaSharp, HarfBuzzSharp                 Copyright (c) Microsoft Corporation
+  Avalonia                                 Copyright 2013-2026 (c) The AvaloniaUI Project
+  MicroCom.Runtime                         Copyright 2021 (c) Nikita Tsukanov
+  Tmds.DBus.Protocol                       Copyright (c) Tom Deseyn
+  MySqlConnector                           Copyright 2016-2026 Bradley Grainger
+  Autofac                                  Copyright (c) 2015 Autofac Contributors
+  BouncyCastle.Cryptography                Copyright (c) 2000-2026 Legion of the Bouncy Castle Inc.
+  FarsiLibrary.Core                        Copyright (c) Hadi Eskandari
+  K4os.Compression.LZ4, K4os.Hash.xxHash   Copyright (c) Milosz Krajewski
+  MailKit, MimeKit                         Copyright (c) .NET Foundation and Contributors
+  Newtonsoft.Json                          Copyright (c) 2007 James Newton-King
+  QRCoder                                  Copyright (c) Raffael Herrmann
+  SimdLinq                                 Copyright (c) Cysharp, Inc.
+  ZstdSharp                                Copyright (c) Oleg Stepanischev
+
+Apache License 2.0:
+
+  Serilog, Serilog.Sinks.File              Copyright (c) Serilog Contributors
+  SQLitePCLRaw                             Copyright 2014-2026 SourceGear, LLC
+  GoogleAuthenticator                      https://github.com/BrandonPotter/GoogleAuthenticator
+  J2N                                      Copyright (c) 2019-2024 J2N
+  Apache Lucene.Net                        see the notice below
+  UAParser.Core                            Copyright (c) Søren Enemærke
+
+Other licenses:
+
+  Npgsql                                   Copyright 2026 (c) The Npgsql Development Team
+                                           PostgreSQL License
+  MySql.Data                               Copyright (c) 2004, 2026, Oracle and/or its affiliates
+                                           GPL 2.0 with the Universal FOSS Exception 1.0
+  Microsoft.Data.SqlClient.SNI             Copyright (c) Microsoft Corporation
+                                           Microsoft Software License Terms
+  ANGLE                                    Copyright 2018 The ANGLE Project Authors
+                                           BSD 3-Clause License, reproduced below
+  Google.Protobuf                          Copyright 2015, Google Inc.
+                                           BSD 3-Clause License, reproduced below
+  Inter (font)                             Copyright (c) The Inter Project Authors
+                                           SIL Open Font License 1.1
+  SQLite, MySqlBackup.NET                  Public domain
+
+-------------------------------------------------------------------------------
+License of ANGLE and Google.Protobuf (BSD 3-Clause License)
+-------------------------------------------------------------------------------
+
+Copyright 2018 The ANGLE Project Authors. All rights reserved.
+Copyright 2015, Google Inc. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+  * Redistributions of source code must retain the above copyright notice, this
+    list of conditions and the following disclaimer.
+  * Redistributions in binary form must reproduce the above copyright notice,
+    this list of conditions and the following disclaimer in the documentation
+    and/or other materials provided with the distribution.
+  * Neither the name of the copyright holders nor the names of their contributors may be used to endorse or promote products
+    derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+-------------------------------------------------------------------------------
+Notice of Apache Lucene.Net
+-------------------------------------------------------------------------------
+
+Apache Lucene.Net
+Copyright 2006-2026 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).
