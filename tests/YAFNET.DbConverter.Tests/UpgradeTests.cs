@@ -127,7 +127,7 @@ public sealed class UpgradeTests : IDisposable
 
     private void AssertForum(string admin, string user, string message)
     {
-        Assert.Equal("1008", this.result.Query("SELECT Value FROM yaf_Registry WHERE Name = 'version'"));
+        Assert.Equal("1009", this.result.Query("SELECT Value FROM yaf_Registry WHERE Name = 'version'"));
         foreach (var name in new[] { admin, user })
         {
             // Every user can still log in, and is a member of a role.

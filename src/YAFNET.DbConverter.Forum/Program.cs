@@ -14,7 +14,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 
 using Npgsql;
 
@@ -70,7 +70,7 @@ static (string Name, DbProviderFactory Factory) GetProvider(string type) =>
     {
         "SQL Server" => (YAF.Data.SqlServer.SqlServerDbAccess.ProviderTypeName, SqlClientFactory.Instance),
         "PostgreSQL" => (YAF.Data.PostgreSQL.PostgreSQLDbAccess.ProviderTypeName, NpgsqlFactory.Instance),
-        "MySQL / MariaDB" => (YAF.Data.MySql.MySqlDbAccess.ProviderTypeName, MySqlClientFactory.Instance),
+        "MySQL / MariaDB" => (YAF.Data.MySql.MySqlDbAccess.ProviderTypeName, MySqlConnectorFactory.Instance),
         "SQLite" => (YAF.Data.Sqlite.SqliteDbAccess.ProviderTypeName, SqliteFactory.Instance),
         _ => throw new ArgumentException($"The type of database {type} is unknown.", nameof(type))
     };

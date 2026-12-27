@@ -21,10 +21,10 @@ internal sealed record ForumRequest(bool IsUpgrade, string Type, string Connecti
 /// </summary>
 internal static class ForumVersion
 {
-    public const string Name = "4.2.2";
+    public const string Name = "4.2.3";
 
     /// <summary>The version of the tables.</summary>
-    public const int Database = 1008;
+    public const int Database = 1009;
 
     /// <summary>The tables of the oldest version that can be upgraded.</summary>
     public const int OldestDatabase = 50;

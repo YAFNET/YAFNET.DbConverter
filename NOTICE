@@ -25,12 +25,9 @@ MIT License:
   Autofac                                  Copyright (c) 2015 Autofac Contributors
   BouncyCastle.Cryptography                Copyright (c) 2000-2026 Legion of the Bouncy Castle Inc.
   FarsiLibrary.Core                        Copyright (c) Hadi Eskandari
-  K4os.Compression.LZ4, K4os.Hash.xxHash   Copyright (c) Milosz Krajewski
   MailKit, MimeKit                         Copyright (c) .NET Foundation and Contributors
-  Newtonsoft.Json                          Copyright (c) 2007 James Newton-King
   QRCoder                                  Copyright (c) Raffael Herrmann
   SimdLinq                                 Copyright (c) Cysharp, Inc.
-  ZstdSharp                                Copyright (c) Oleg Stepanischev
 
 Apache License 2.0:
 
@@ -38,6 +35,7 @@ Apache License 2.0:
   SQLitePCLRaw                             Copyright 2014-2026 SourceGear, LLC
   GoogleAuthenticator                      https://github.com/BrandonPotter/GoogleAuthenticator
   J2N                                      Copyright (c) 2019-2024 J2N
+  OpenTelemetry                            Copyright The OpenTelemetry Authors
   Apache Lucene.Net                        see the notice below
   UAParser.Core                            Copyright (c) Søren Enemærke
 
@@ -45,24 +43,19 @@ Other licenses:
 
   Npgsql                                   Copyright 2026 (c) The Npgsql Development Team
                                            PostgreSQL License
-  MySql.Data                               Copyright (c) 2004, 2026, Oracle and/or its affiliates
-                                           GPL 2.0 with the Universal FOSS Exception 1.0
   Microsoft.Data.SqlClient.SNI             Copyright (c) Microsoft Corporation
                                            Microsoft Software License Terms
   ANGLE                                    Copyright 2018 The ANGLE Project Authors
-                                           BSD 3-Clause License, reproduced below
-  Google.Protobuf                          Copyright 2015, Google Inc.
                                            BSD 3-Clause License, reproduced below
   Inter (font)                             Copyright (c) The Inter Project Authors
                                            SIL Open Font License 1.1
   SQLite, MySqlBackup.NET                  Public domain
 
 -------------------------------------------------------------------------------
-License of ANGLE and Google.Protobuf (BSD 3-Clause License)
+License of ANGLE (BSD 3-Clause License)
 -------------------------------------------------------------------------------
 
 Copyright 2018 The ANGLE Project Authors. All rights reserved.
-Copyright 2015, Google Inc. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:
