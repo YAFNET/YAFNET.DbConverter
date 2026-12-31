@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Ingo Herbote - https://www.yetanotherforum.net/
+// Copyright (c) 2026-2027 Ingo Herbote - https://www.yetanotherforum.net/
 // Licensed under the Apache License, Version 2.0. See LICENSE.md in the project root.
 
 namespace YAF.DbConverter;
