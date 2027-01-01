@@ -97,8 +97,8 @@ public class ReplaceDataTests
     [Fact]
     public void Forum_dates_are_utc()
     {
-        using var server = new TestServer([.. CreateForum("1009"), "INSERT yaf_Topic VALUES (1, '2024-01-02T03:04:05')"]);
-        server.Query(string.Join(';', CreateForum("1009")));
+        using var server = new TestServer([.. CreateForum("1012"), "INSERT yaf_Topic VALUES (1, '2024-01-02T03:04:05')"]);
+        server.Query(string.Join(';', CreateForum("1012")));
 
         Assert.Empty(server.ReplaceData(token: TestContext.Current.CancellationToken).Warnings);
         Assert.Equal("2024-01-02 03:04:05Z", server.Query("SELECT Posted FROM yaf_Topic"));
@@ -108,11 +108,11 @@ public class ReplaceDataTests
     public void Forums_with_different_versions_are_rejected()
     {
         using var server = new TestServer(CreateForum("1008"));
-        server.Query(string.Join(';', CreateForum("1009")));
+        server.Query(string.Join(';', CreateForum("1012")));
 
         var error = Assert.Throws<ConversionException>(() => server.ReplaceData(token: TestContext.Current.CancellationToken));
 
-        Assert.Contains("1008 and 1009", error.Message);
+        Assert.Contains("1008 and 1012", error.Message);
     }
 
     private static string[] CreateForum(string version) =>

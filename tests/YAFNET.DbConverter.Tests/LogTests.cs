@@ -94,7 +94,7 @@ public sealed class LogTests(LogTests.Session session) : IClassFixture<LogTests.
                 await CloseMessageAsync(window, "Conversion finished");
             });
 
-        Assert.Contains("[INF] A new forum with the database version 1009 was created", log);
+        Assert.Contains("[INF] A new forum with the database version 1012 was created", log);
         using var destination = DatabaseType.Sqlite.OpenSource(this.Destination);
         Assert.Equal(
             1,
@@ -114,12 +114,12 @@ public sealed class LogTests(LogTests.Session session) : IClassFixture<LogTests.
                 await CloseMessageAsync(window, "Conversion finished");
             });
 
-        Assert.Contains("A copy of the source was upgraded from the database version 96 to 1009", log);
-        Assert.Equal("1009", this.ReadDestinationVersion());
+        Assert.Contains("A copy of the source was upgraded from the database version 96 to 1012", log);
+        Assert.Equal("1012", this.ReadDestinationVersion());
     }
 
     [Theory]
-    [InlineData(true, "1009")]
+    [InlineData(true, "1012")]
     [InlineData(false, "96")]
     public async Task User_decides_about_the_upgrade_for_new_tables(bool isUpgraded, string version)
     {
