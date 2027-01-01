@@ -95,28 +95,20 @@ public sealed class InstallTests : IDisposable
         Assert.Equal("1", destination.Query(CountTables));
     }
 
-    [Fact]
-    public async Task No_file_is_left_if_the_installation_is_cancelled()
-    {
-        using var destination = new TestDatabase(Server.Sqlite);
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => this.InstallAsync(destination, cancellation.Token));
-
-        AssertNoFiles(destination);
-    }
-
     /// <summary>
     /// The program is stopped while it uses the database, so it can't delete the files of the journal itself.
     /// </summary>
-    [Fact]
-    public async Task No_journal_is_left_if_the_installation_is_cancelled()
+    /// <param name="suffix">The end of the name of the file that has to exist before the installation is cancelled.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("-wal")]
+    public async Task No_file_is_left_if_the_installation_is_cancelled(string suffix)
     {
         using var destination = new TestDatabase(Server.Sqlite);
         using var cancellation = new CancellationTokenSource();
 
         var installation = this.InstallAsync(destination, cancellation.Token);
-        while (!installation.IsCompleted && !File.Exists($"{destination.Location}.installing-wal"))
+        while (!installation.IsCompleted && !File.Exists($"{destination.Location}.installing{suffix}"))
         {
             await Task.Delay(1, TestContext.Current.CancellationToken);
         }
