@@ -59,7 +59,7 @@ internal sealed class ForumInstaller(DatabaseType type, string location)
         }
         else
         {
-            File.Delete(temporaryFile);
+            await DeleteDatabaseAsync(temporaryFile);
             try
             {
                 await ForumProgram.RunAsync(request, Error, cancellationToken);
@@ -67,12 +67,35 @@ internal sealed class ForumInstaller(DatabaseType type, string location)
             }
             finally
             {
-                File.Delete(temporaryFile);
+                await DeleteDatabaseAsync(temporaryFile);
             }
         }
 
         this.DestinationState = "The destination contains a new, empty forum now.";
         Log.Information("A new forum with the database version {Version:l} was created", NewVersion);
+    }
+
+    /// <summary>
+    /// The files of the journal are left if the program is stopped. Windows can still lock the files for a moment then.
+    /// </summary>
+    private static async Task DeleteDatabaseAsync(string path)
+    {
+        foreach (var suffix in new[] { string.Empty, "-wal", "-shm", "-journal" })
+        {
+            var attempts = 50;
+            while (File.Exists(path + suffix))
+            {
+                try
+                {
+                    File.Delete(path + suffix);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempts > 0)
+                {
+                    attempts--;
+                    await Task.Delay(100, CancellationToken.None);
+                }
+            }
+        }
     }
 
     private bool IsMissing => type.IsFile && !File.Exists(location);

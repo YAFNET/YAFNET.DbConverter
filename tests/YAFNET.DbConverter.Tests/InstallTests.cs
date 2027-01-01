@@ -106,6 +106,27 @@ public sealed class InstallTests : IDisposable
         AssertNoFiles(destination);
     }
 
+    /// <summary>
+    /// The program is stopped while it uses the database, so it can't delete the files of the journal itself.
+    /// </summary>
+    [Fact]
+    public async Task No_journal_is_left_if_the_installation_is_cancelled()
+    {
+        using var destination = new TestDatabase(Server.Sqlite);
+        using var cancellation = new CancellationTokenSource();
+
+        var installation = this.InstallAsync(destination, cancellation.Token);
+        while (!installation.IsCompleted && !File.Exists($"{destination.Location}.installing-wal"))
+        {
+            await Task.Delay(1, TestContext.Current.CancellationToken);
+        }
+
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => installation);
+
+        AssertNoFiles(destination);
+    }
+
     private static void AssertNoFiles(TestDatabase database)
     {
         Assert.Empty(Directory.GetFiles(Path.GetTempPath(), $"{database.Name}*"));
