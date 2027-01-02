@@ -34,9 +34,9 @@ public sealed class YafForum
         "Accepted", "Activity", "AllDay", "Approved", "AutoWatchTopics", "DailyDigest", "DeleteAccess", "EditAccess",
         "EmailConfirmed", "Featured", "Hide", "IsActive", "IsAdmin", "IsAnonymous", "IsApproved", "IsBoard",
         "IsForumModerator", "IsGuestX", "IsLockedOut", "IsModeratedNewTopicOnly", "IsModerator", "IsModeratorChanged",
-        "LockoutEnabled", "ModeratorAccess", "Notification", "Persistent", "PhoneNumberConfirmed", "PollAccess",
-        "PostAccess", "PriorityAccess", "ReadAccess", "ReplyAccess", "Required", "Resolved", "Seen", "ShowInUserInfo",
-        "ShowOnRegisterPage", "TwoFactorEnabled", "UseModule", "UseToolbar", "VoteAccess", "Watch"
+        "LockoutEnabled", "ModeratorAccess", "ModeratorsOnly", "Notification", "Persistent", "PhoneNumberConfirmed",
+        "PollAccess", "PostAccess", "PriorityAccess", "ReadAccess", "ReplyAccess", "Required", "Resolved", "Seen",
+        "ShowInUserInfo", "ShowOnRegisterPage", "TwoFactorEnabled", "UseModule", "UseToolbar", "VoteAccess", "Watch"
     ];
 
     /// <summary>

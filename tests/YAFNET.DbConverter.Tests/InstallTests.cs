@@ -5,6 +5,7 @@ namespace YAF.DbConverter.Tests;
 
 using Xunit;
 
+using YAF.DbConverter.Schema;
 using YAF.DbConverter.UI;
 
 public sealed class InstallTests : IDisposable
@@ -58,6 +59,33 @@ public sealed class InstallTests : IDisposable
         // All tables and columns fit. Other warnings are about the precision of dates.
         Assert.DoesNotContain(result.Warnings, warning => warning.Contains("does not exist"));
         Assert.Equal("5|Grüße", destination.Query("SELECT \"BoardID\", \"Name\" FROM \"abc_Board\""));
+    }
+
+    /// <summary>
+    /// SQLite stores a bool as a number, so the converter has to know the names of these columns.
+    /// </summary>
+    [Fact]
+    public async Task Booleans_of_a_new_forum_are_known()
+    {
+        using var server = new TestDatabase(Server.SqlServer);
+        using var file = new TestDatabase(Server.Sqlite);
+        await this.InstallAsync(server);
+        await this.InstallAsync(file);
+
+        var expected = ReadBooleans(server);
+
+        Assert.NotEmpty(expected);
+        Assert.Equal(expected, ReadBooleans(file));
+
+        static List<string> ReadBooleans(TestDatabase forum)
+        {
+            using var database = forum.Type.OpenSource(forum.Location);
+            var booleans = from table in database.ReadDefinition(TestContext.Current.CancellationToken).Tables
+                           from column in table.Columns
+                           where column.Type == ColumnType.Boolean
+                           select $"{table.Name}.{column.Name}";
+            return [.. booleans.Order(StringComparer.Ordinal)];
+        }
     }
 
     [Fact]
